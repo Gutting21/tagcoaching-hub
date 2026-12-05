@@ -1,0 +1,339 @@
+import { db } from "@/db";
+import {
+  users,
+  clients,
+  exercises,
+  programs,
+  programDays,
+  programExercises,
+  assignments,
+  trainingLogs,
+  nutritionLogs,
+  habitLogs,
+  bodyMetrics,
+} from "@/db/schema";
+import { eq, and, desc, asc, ilike, or, inArray } from "drizzle-orm";
+import { estimate1RM, MAIN_LIFTS } from "./calc";
+
+// ---------------- Clients ----------------
+
+export async function getClientsForCoach(
+  coachId: number,
+  opts: { search?: string; status?: string } = {}
+) {
+  const rows = await db
+    .select({
+      clientId: clients.id,
+      userId: clients.userId,
+      name: users.name,
+      email: users.email,
+      goal: clients.goal,
+      status: clients.status,
+      startDate: clients.startDate,
+    })
+    .from(clients)
+    .innerJoin(users, eq(clients.userId, users.id))
+    .where(eq(clients.coachId, coachId))
+    .orderBy(asc(users.name));
+
+  let filtered = rows;
+  if (opts.status) {
+    filtered = filtered.filter((r) => r.status === opts.status);
+  }
+  if (opts.search) {
+    const q = opts.search.toLowerCase();
+    filtered = filtered.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q) || (r.goal ?? "").toLowerCase().includes(q)
+    );
+  }
+
+  // attach current active program name
+  const results = [];
+  for (const r of filtered) {
+    const active = await db
+      .select({ programName: programs.name })
+      .from(assignments)
+      .innerJoin(programs, eq(assignments.programId, programs.id))
+      .where(and(eq(assignments.clientId, r.clientId), eq(assignments.status, "ACTIVE")))
+      .limit(1);
+    results.push({ ...r, currentProgram: active[0]?.programName ?? null });
+  }
+  return results;
+}
+
+export async function getClientDetail(clientId: number) {
+  const [row] = await db
+    .select({
+      clientId: clients.id,
+      userId: clients.userId,
+      coachId: clients.coachId,
+      name: users.name,
+      email: users.email,
+      goal: clients.goal,
+      status: clients.status,
+      dob: clients.dob,
+      startDate: clients.startDate,
+      emergencyContactName: clients.emergencyContactName,
+      emergencyContactPhone: clients.emergencyContactPhone,
+      medicalNotes: clients.medicalNotes,
+      coachNotes: clients.coachNotes,
+    })
+    .from(clients)
+    .innerJoin(users, eq(clients.userId, users.id))
+    .where(eq(clients.id, clientId))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function getClientByUserId(userId: number) {
+  const [row] = await db.select().from(clients).where(eq(clients.userId, userId)).limit(1);
+  return row ?? null;
+}
+
+// ---------------- Exercises ----------------
+
+export async function getExercises() {
+  return db.select().from(exercises).orderBy(asc(exercises.name));
+}
+
+export async function getExerciseMap() {
+  const all = await getExercises();
+  return new Map(all.map((e) => [e.id, e]));
+}
+
+// ---------------- Programs / Workout Builder ----------------
+
+export async function getPrograms() {
+  return db.select().from(programs).orderBy(asc(programs.name));
+}
+
+export async function getProgramWithDays(programId: number) {
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1);
+  if (!program) return null;
+  const days = await db
+    .select()
+    .from(programDays)
+    .where(eq(programDays.programId, programId))
+    .orderBy(asc(programDays.week), asc(programDays.day));
+  const dayIds = days.map((d) => d.id);
+  const exList = dayIds.length
+    ? await db
+        .select({
+          id: programExercises.id,
+          programDayId: programExercises.programDayId,
+          order: programExercises.order,
+          sets: programExercises.sets,
+          reps: programExercises.reps,
+          load: programExercises.load,
+          targetRpe: programExercises.targetRpe,
+          restSec: programExercises.restSec,
+          notes: programExercises.notes,
+          exerciseId: programExercises.exerciseId,
+          exerciseName: exercises.name,
+        })
+        .from(programExercises)
+        .innerJoin(exercises, eq(programExercises.exerciseId, exercises.id))
+        .where(inArray(programExercises.programDayId, dayIds))
+        .orderBy(asc(programExercises.order))
+    : [];
+
+  const daysWithExercises = days.map((d) => ({
+    ...d,
+    exercises: exList.filter((e) => e.programDayId === d.id),
+  }));
+
+  return { program, days: daysWithExercises };
+}
+
+// ---------------- Assignments ----------------
+
+export async function getAssignmentsForClient(clientId: number) {
+  return db
+    .select({
+      id: assignments.id,
+      programId: assignments.programId,
+      programName: programs.name,
+      startDate: assignments.startDate,
+      endDate: assignments.endDate,
+      status: assignments.status,
+    })
+    .from(assignments)
+    .innerJoin(programs, eq(assignments.programId, programs.id))
+    .where(eq(assignments.clientId, clientId))
+    .orderBy(desc(assignments.startDate));
+}
+
+export async function getActiveAssignment(clientId: number) {
+  const [row] = await db
+    .select({
+      id: assignments.id,
+      programId: assignments.programId,
+      programName: programs.name,
+      startDate: assignments.startDate,
+    })
+    .from(assignments)
+    .innerJoin(programs, eq(assignments.programId, programs.id))
+    .where(and(eq(assignments.clientId, clientId), eq(assignments.status, "ACTIVE")))
+    .limit(1);
+  return row ?? null;
+}
+
+// ---------------- Training Log ----------------
+
+export async function getTrainingLogs(clientId: number) {
+  return db
+    .select({
+      id: trainingLogs.id,
+      date: trainingLogs.date,
+      exerciseId: trainingLogs.exerciseId,
+      exerciseName: exercises.name,
+      setNumber: trainingLogs.setNumber,
+      weight: trainingLogs.weight,
+      reps: trainingLogs.reps,
+      rpe: trainingLogs.rpe,
+      notes: trainingLogs.notes,
+    })
+    .from(trainingLogs)
+    .innerJoin(exercises, eq(trainingLogs.exerciseId, exercises.id))
+    .where(eq(trainingLogs.clientId, clientId))
+    .orderBy(desc(trainingLogs.date), asc(trainingLogs.setNumber));
+}
+
+export async function getPersonalRecords(clientId: number) {
+  const logs = await getTrainingLogs(clientId);
+  const records: Record<string, { weight: number; reps: number; date: string; est1RM: number } | null> = {};
+  for (const lift of MAIN_LIFTS) {
+    const liftLogs = logs.filter((l) => l.exerciseName === lift && l.weight != null);
+    if (liftLogs.length === 0) {
+      records[lift] = null;
+      continue;
+    }
+    const best = liftLogs.reduce((a, b) => ((b.weight ?? 0) > (a.weight ?? 0) ? b : a));
+    records[lift] = {
+      weight: best.weight ?? 0,
+      reps: best.reps ?? 0,
+      date: String(best.date),
+      est1RM: estimate1RM(best.weight, best.reps) ?? 0,
+    };
+  }
+  return records;
+}
+
+// ---------------- Nutrition ----------------
+
+export async function getNutritionLogs(clientId: number) {
+  return db
+    .select()
+    .from(nutritionLogs)
+    .where(eq(nutritionLogs.clientId, clientId))
+    .orderBy(desc(nutritionLogs.date));
+}
+
+export function dailyTotals(logs: Awaited<ReturnType<typeof getNutritionLogs>>) {
+  const byDate = new Map<string, { calories: number; protein: number; carbs: number; fat: number; water: number }>();
+  for (const l of logs) {
+    const key = String(l.date);
+    const acc = byDate.get(key) ?? { calories: 0, protein: 0, carbs: 0, fat: 0, water: 0 };
+    acc.calories += l.calories ?? 0;
+    acc.protein += l.protein ?? 0;
+    acc.carbs += l.carbs ?? 0;
+    acc.fat += l.fat ?? 0;
+    acc.water += l.water ?? 0;
+    byDate.set(key, acc);
+  }
+  return Array.from(byDate.entries())
+    .map(([date, totals]) => ({ date, ...totals }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+// ---------------- Habits ----------------
+
+export const DEFAULT_HABITS = ["Sleep 7+ hrs", "Protein Goal Met", "10k Steps", "No Alcohol", "Mobility/Stretch"];
+
+export async function getHabitLogs(clientId: number) {
+  return db
+    .select()
+    .from(habitLogs)
+    .where(eq(habitLogs.clientId, clientId))
+    .orderBy(desc(habitLogs.date));
+}
+
+export function habitWeeklyPct(logs: Awaited<ReturnType<typeof getHabitLogs>>) {
+  if (logs.length === 0) return 0;
+  const completed = logs.filter((l) => l.completed).length;
+  return completed / logs.length;
+}
+
+// ---------------- Body Metrics ----------------
+
+export async function getBodyMetrics(clientId: number) {
+  return db
+    .select()
+    .from(bodyMetrics)
+    .where(eq(bodyMetrics.clientId, clientId))
+    .orderBy(desc(bodyMetrics.date));
+}
+
+// ---------------- Leaderboards (across all of a coach's clients) ----------------
+
+export async function getAllActiveClientsForCoach(coachId: number) {
+  return db
+    .select({
+      clientId: clients.id,
+      name: users.name,
+    })
+    .from(clients)
+    .innerJoin(users, eq(clients.userId, users.id))
+    .where(and(eq(clients.coachId, coachId), eq(clients.status, "ACTIVE")));
+}
+
+export async function leaderboardTopLift(coachId: number, exerciseName: string) {
+  const clientList = await getAllActiveClientsForCoach(coachId);
+  const board: { clientId: number; name: string; weight: number; reps: number; date: string }[] = [];
+  for (const c of clientList) {
+    const logs = await getTrainingLogs(c.clientId);
+    const liftLogs = logs.filter((l) => l.exerciseName === exerciseName && l.weight != null);
+    if (liftLogs.length === 0) continue;
+    const best = liftLogs.reduce((a, b) => ((b.weight ?? 0) > (a.weight ?? 0) ? b : a));
+    board.push({ clientId: c.clientId, name: c.name, weight: best.weight ?? 0, reps: best.reps ?? 0, date: String(best.date) });
+  }
+  return board.sort((a, b) => b.weight - a.weight);
+}
+
+export async function leaderboardConsistency(coachId: number) {
+  const clientList = await getAllActiveClientsForCoach(coachId);
+  const board: { clientId: number; name: string; totalSets: number }[] = [];
+  for (const c of clientList) {
+    const logs = await getTrainingLogs(c.clientId);
+    board.push({ clientId: c.clientId, name: c.name, totalSets: logs.length });
+  }
+  return board.sort((a, b) => b.totalSets - a.totalSets);
+}
+
+export async function leaderboardHabits(coachId: number) {
+  const clientList = await getAllActiveClientsForCoach(coachId);
+  const board: { clientId: number; name: string; pct: number }[] = [];
+  for (const c of clientList) {
+    const logs = await getHabitLogs(c.clientId);
+    board.push({ clientId: c.clientId, name: c.name, pct: habitWeeklyPct(logs) });
+  }
+  return board.sort((a, b) => b.pct - a.pct);
+}
+
+export async function leaderboardBodyComp(coachId: number) {
+  const clientList = await getAllActiveClientsForCoach(coachId);
+  const board: { clientId: number; name: string; change: number | null }[] = [];
+  for (const c of clientList) {
+    const metrics = await getBodyMetrics(c.clientId);
+    if (metrics.length === 0) {
+      board.push({ clientId: c.clientId, name: c.name, change: null });
+      continue;
+    }
+    const sorted = [...metrics].sort((a, b) => (String(a.date) < String(b.date) ? -1 : 1));
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    const change = last.weight != null && first.weight != null ? Math.round((last.weight - first.weight) * 10) / 10 : null;
+    board.push({ clientId: c.clientId, name: c.name, change });
+  }
+  return board.sort((a, b) => (a.change ?? Infinity) - (b.change ?? Infinity));
+}
