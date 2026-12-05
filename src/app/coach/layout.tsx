@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { href: "/coach/exercises", label: "Exercises" },
   { href: "/coach/programs", label: "Workout Builder" },
   { href: "/coach/leaderboards", label: "Leaderboards" },
+  { href: "/coach/settings", label: "Settings" },
 ];
 
 export default async function CoachLayout({ children }: { children: React.ReactNode }) {

@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { href: "/athlete/metrics", label: "Check-in" },
   { href: "/athlete/history", label: "My PRs" },
   { href: "/athlete/leaderboards", label: "Leaderboards" },
+  { href: "/athlete/settings", label: "Settings" },
 ];
 
 export default async function AthleteLayout({ children }: { children: React.ReactNode }) {
