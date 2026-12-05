@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 
 export function Nav({
@@ -31,9 +32,7 @@ export function Nav({
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-4">
           <span className="font-semibold text-slate-900 whitespace-nowrap flex items-center gap-2 shrink-0">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-bold">
-              C
-            </span>
+            <Image src="/tag-logo.png" alt="TAG Performance & Nutrition" width={32} height={31} className="h-8 w-auto" priority />
             {brand}
           </span>
           <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
@@ -52,7 +51,7 @@ export function Nav({
               href={item.href}
               className={`px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition ${
                 isActive(item.href)
-                  ? "border-indigo-600 text-indigo-700"
+                  ? "border-sky-600 text-sky-700"
                   : "border-transparent text-slate-600 hover:text-slate-900"
               }`}
             >

@@ -16,13 +16,13 @@ export function CardHeader({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
-export function Badge({ children, color = "slate" }: { children: React.ReactNode; color?: "slate" | "green" | "amber" | "red" | "indigo" | "purple" }) {
+export function Badge({ children, color = "slate" }: { children: React.ReactNode; color?: "slate" | "green" | "amber" | "red" | "sky" | "purple" }) {
   const colors: Record<string, string> = {
     slate: "bg-slate-100 text-slate-700",
     green: "bg-emerald-100 text-emerald-700",
     amber: "bg-amber-100 text-amber-700",
     red: "bg-red-100 text-red-700",
-    indigo: "bg-indigo-100 text-indigo-700",
+    sky: "bg-sky-100 text-sky-700",
     purple: "bg-purple-100 text-purple-700",
   };
   return (
@@ -53,9 +53,9 @@ export function statusColor(status: string): "green" | "amber" | "slate" {
 }
 
 export const inputClass =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
+  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500";
 export const labelClass = "block text-xs font-medium text-slate-600 mb-1";
 export const buttonPrimary =
-  "inline-flex items-center justify-center rounded-lg bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700 transition disabled:opacity-60";
+  "inline-flex items-center justify-center rounded-lg bg-sky-600 text-white text-sm font-medium px-4 py-2 hover:bg-sky-700 transition disabled:opacity-60";
 export const buttonSecondary =
   "inline-flex items-center justify-center rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium px-4 py-2 hover:bg-slate-50 transition";

@@ -31,7 +31,7 @@ export default async function CoachDashboard() {
           title="Your Clients"
           subtitle="Quick view — search and filter on the Clients tab"
           action={
-            <Link href="/coach/clients" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
+            <Link href="/coach/clients" className="text-sm font-medium text-sky-600 hover:text-sky-700">
               View all →
             </Link>
           }

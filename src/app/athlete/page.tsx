@@ -35,7 +35,7 @@ export default async function AthleteDashboard() {
                   </p>
                   <p className="text-xs text-slate-500">{day.exercises.map((e) => e.exerciseName).join(", ")}</p>
                 </div>
-                <Link href={`/athlete/training?day=${day.id}`} className="text-sm font-medium text-indigo-600 hover:text-indigo-700 whitespace-nowrap">
+                <Link href={`/athlete/training?day=${day.id}`} className="text-sm font-medium text-sky-600 hover:text-sky-700 whitespace-nowrap">
                   Log this →
                 </Link>
               </div>

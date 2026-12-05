@@ -30,12 +30,12 @@ export default async function ClientsPage({
           name="q"
           defaultValue={q}
           placeholder="Search by name, email, or goal..."
-          className="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          className="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
         />
         <select
           name="status"
           defaultValue={status}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
         >
           <option value="">All statuses</option>
           <option value="ACTIVE">Active</option>

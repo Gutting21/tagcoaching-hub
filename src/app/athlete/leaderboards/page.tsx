@@ -47,7 +47,7 @@ export default async function AthleteLeaderboardsPage({
                   <option key={e.id} value={e.name}>{e.name}</option>
                 ))}
               </select>
-              <button type="submit" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">Go</button>
+              <button type="submit" className="text-sm font-medium text-sky-600 hover:text-sky-700">Go</button>
             </form>
           }
         />
@@ -56,7 +56,7 @@ export default async function AthleteLeaderboardsPage({
         ) : (
           <div className="divide-y divide-slate-100">
             {topLift.map((row, i) => (
-              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-indigo-50/60" : ""}`}>
+              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-sky-50/60" : ""}`}>
                 <div className="flex items-center gap-3">
                   <Medal rank={i} />
                   <span className="text-sm font-medium text-slate-800">{row.name}{row.clientId === client.id ? " (you)" : ""}</span>
@@ -75,7 +75,7 @@ export default async function AthleteLeaderboardsPage({
           <CardHeader title="Consistency" subtitle="Total sets logged" />
           <div className="divide-y divide-slate-100">
             {consistency.map((row, i) => (
-              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-indigo-50/60" : ""}`}>
+              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-sky-50/60" : ""}`}>
                 <div className="flex items-center gap-3">
                   <Medal rank={i} />
                   <span className="text-sm font-medium text-slate-800">{row.name}</span>
@@ -90,7 +90,7 @@ export default async function AthleteLeaderboardsPage({
           <CardHeader title="Habit Consistency" subtitle="Avg completion %" />
           <div className="divide-y divide-slate-100">
             {habits.map((row, i) => (
-              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-indigo-50/60" : ""}`}>
+              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-sky-50/60" : ""}`}>
                 <div className="flex items-center gap-3">
                   <Medal rank={i} />
                   <span className="text-sm font-medium text-slate-800">{row.name}</span>
@@ -105,7 +105,7 @@ export default async function AthleteLeaderboardsPage({
           <CardHeader title="Body Composition" subtitle="Weight change since first check-in" />
           <div className="divide-y divide-slate-100">
             {bodyComp.map((row, i) => (
-              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-indigo-50/60" : ""}`}>
+              <div key={row.clientId} className={`flex items-center justify-between px-5 py-3 ${row.clientId === client.id ? "bg-sky-50/60" : ""}`}>
                 <div className="flex items-center gap-3">
                   <Medal rank={i} />
                   <span className="text-sm font-medium text-slate-800">{row.name}</span>

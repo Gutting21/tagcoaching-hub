@@ -51,7 +51,7 @@ export default async function LeaderboardsPage({
                   <option key={e.id} value={e.name}>{e.name}</option>
                 ))}
               </select>
-              <button type="submit" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">Go</button>
+              <button type="submit" className="text-sm font-medium text-sky-600 hover:text-sky-700">Go</button>
             </form>
           }
         />
