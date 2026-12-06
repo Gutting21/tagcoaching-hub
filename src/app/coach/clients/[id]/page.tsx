@@ -18,6 +18,7 @@ import { estimate1RM, formatDate, MAIN_LIFTS } from "@/lib/calc";
 import {
   assignProgramAction,
   updateClientAction,
+  resetClientPasswordAction,
   updateAssignmentStatusAction,
   addTrainingLogAction,
   deleteTrainingLogAction,
@@ -101,6 +102,27 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
             <div className="sm:col-span-2">
               <button type="submit" className={buttonPrimary}>Save Profile</button>
             </div>
+          </form>
+        </Card>
+
+        <Card>
+          <CardHeader title="Account" subtitle="Set a new login password for this client" />
+          <form action={resetClientPasswordAction.bind(null, clientId)} className="p-5 flex flex-col sm:flex-row sm:items-end gap-3">
+            <div className="flex-1">
+              <label className={labelClass}>New Password</label>
+              <input
+                name="newPassword"
+                type="text"
+                required
+                minLength={6}
+                className={inputClass}
+                placeholder="At least 6 characters"
+              />
+              <p className="text-xs text-slate-400 mt-1">
+                Share this with {client.name.split(" ")[0]} directly, or point them to "Forgot password?" on the login page instead.
+              </p>
+            </div>
+            <button type="submit" className={buttonPrimary}>Set Password</button>
           </form>
         </Card>
 

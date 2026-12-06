@@ -85,6 +85,21 @@ export async function updateClientAction(clientId: number, formData: FormData) {
   revalidatePath("/coach/clients");
 }
 
+export async function resetClientPasswordAction(clientId: number, formData: FormData) {
+  const { session, client } = await requireClientAccess(clientId);
+  if (session.role !== "COACH") throw new Error("Only coaches can reset a client's password.");
+
+  const newPassword = str(formData.get("newPassword"));
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error("New password must be at least 6 characters.");
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.update(users).set({ passwordHash }).where(eq(users.id, client.userId));
+
+  revalidatePath(`/coach/clients/${clientId}`);
+}
+
 // ---------------- Coach: Exercise Library ----------------
 
 export async function createExerciseAction(formData: FormData) {

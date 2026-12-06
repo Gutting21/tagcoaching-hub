@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -88,6 +89,11 @@ export default function LoginPage() {
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
+          <p className="text-center">
+            <Link href="/forgot-password" className="text-sm text-slate-500 hover:text-slate-800 underline">
+              Forgot your password?
+            </Link>
+          </p>
         </form>
         <p className="text-center text-xs text-slate-400 mt-6">
           Coach demo: coach@example.com / coach123
