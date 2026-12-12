@@ -1,11 +1,11 @@
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { requireSession } from "@/lib/session";
+import { requireAthleteViewAccess } from "@/lib/session";
 import { AccountSettingsForm } from "@/components/AccountSettingsForm";
 
 export default async function AthleteSettingsPage() {
-  const session = await requireSession("ATHLETE");
+  const session = await requireAthleteViewAccess();
   const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
 
   return (

@@ -1,10 +1,10 @@
-import { requireSession } from "@/lib/session";
+import { requireAthleteViewAccess } from "@/lib/session";
 import { getCommunityDocuments } from "@/lib/queries";
 import { CommunitySubNav } from "@/components/community/CommunitySubNav";
 import { DocumentsList } from "@/components/community/DocumentsList";
 
 export default async function AthleteResourcesPage() {
-  await requireSession("ATHLETE");
+  await requireAthleteViewAccess();
   const documents = await getCommunityDocuments();
 
   return (

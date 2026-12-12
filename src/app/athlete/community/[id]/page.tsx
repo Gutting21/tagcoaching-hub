@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { requireAthleteViewAccess } from "@/lib/session";
 import { getPostWithComments } from "@/lib/queries";
 import { PostDetail } from "@/components/community/PostDetail";
 
 export default async function AthletePostPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireSession("ATHLETE");
+  const session = await requireAthleteViewAccess();
   const postId = Number(id);
   if (!Number.isFinite(postId)) notFound();
 

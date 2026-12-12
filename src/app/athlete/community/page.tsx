@@ -1,10 +1,10 @@
-import { requireSession } from "@/lib/session";
+import { requireAthleteViewAccess } from "@/lib/session";
 import { getCommunityPosts } from "@/lib/queries";
 import { CommunitySubNav } from "@/components/community/CommunitySubNav";
 import { CommunityFeed } from "@/components/community/CommunityFeed";
 
 export default async function AthleteCommunityPage() {
-  const session = await requireSession("ATHLETE");
+  const session = await requireAthleteViewAccess();
   const posts = await getCommunityPosts();
 
   return (

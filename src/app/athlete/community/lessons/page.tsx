@@ -1,10 +1,10 @@
-import { requireSession } from "@/lib/session";
+import { requireAthleteViewAccess } from "@/lib/session";
 import { getLessons } from "@/lib/queries";
 import { CommunitySubNav } from "@/components/community/CommunitySubNav";
 import { LessonsGrid } from "@/components/community/LessonsGrid";
 
 export default async function AthleteLessonsPage() {
-  await requireSession("ATHLETE");
+  await requireAthleteViewAccess();
   const lessons = await getLessons();
 
   return (
