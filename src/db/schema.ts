@@ -114,10 +114,20 @@ export const workouts = pgTable(
   })
 );
 
-export const workoutExercises = pgTable("workout_exercises", {
+// A block groups one or more exercises within a workout under an optional
+// name (e.g. "Warm-up", "Main Lift", "Finisher"). A block with 2+ exercises
+// is a superset/circuit, labeled A1/A2/... in the UI by its position.
+export const workoutBlocks = pgTable("workout_blocks", {
   id: serial("id").primaryKey(),
   workoutId: integer("workout_id").notNull().references(() => workouts.id, { onDelete: "cascade" }),
   order: integer("order").notNull(),
+  name: text("name").default(""),
+});
+
+export const workoutExercises = pgTable("workout_exercises", {
+  id: serial("id").primaryKey(),
+  blockId: integer("block_id").notNull().references(() => workoutBlocks.id, { onDelete: "cascade" }),
+  order: integer("order").notNull(), // position within the block -> drives the A1/A2 labeling
   exerciseId: integer("exercise_id").notNull().references(() => exercises.id),
   sets: integer("sets").notNull(),
   reps: text("reps").notNull(), // text to allow "AMRAP", "10/leg", etc.
@@ -269,11 +279,16 @@ export const programsRelations = relations(programs, ({ many }) => ({
 
 export const workoutsRelations = relations(workouts, ({ one, many }) => ({
   program: one(programs, { fields: [workouts.programId], references: [programs.id] }),
+  blocks: many(workoutBlocks),
+}));
+
+export const workoutBlocksRelations = relations(workoutBlocks, ({ one, many }) => ({
+  workout: one(workouts, { fields: [workoutBlocks.workoutId], references: [workouts.id] }),
   exercises: many(workoutExercises),
 }));
 
 export const workoutExercisesRelations = relations(workoutExercises, ({ one }) => ({
-  workout: one(workouts, { fields: [workoutExercises.workoutId], references: [workouts.id] }),
+  block: one(workoutBlocks, { fields: [workoutExercises.blockId], references: [workoutBlocks.id] }),
   exercise: one(exercises, { fields: [workoutExercises.exerciseId], references: [exercises.id] }),
 }));
 

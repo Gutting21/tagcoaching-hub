@@ -45,7 +45,12 @@ export default async function ClientCalendarPage({
 async function ActiveProgramCalendar({ clientId, programId, month }: { clientId: number; programId: number; month: string }) {
   const data = await getProgramWithWorkouts(programId);
   if (!data) return <Card><EmptyState message="That program couldn't be found." /></Card>;
-  const workoutsByDate = new Map(data.workouts.map((w) => [String(w.date), w]));
+  const workoutsByDate = new Map(
+    data.workouts.map((w) => [
+      String(w.date),
+      { title: w.title, exerciseCount: w.blocks.reduce((n, b) => n + b.exercises.length, 0) },
+    ])
+  );
 
   return (
     <div className="space-y-5">

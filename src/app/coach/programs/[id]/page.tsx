@@ -23,7 +23,12 @@ export default async function ProgramDetailPage({
   const { month: monthParam } = await searchParams;
   const month = monthParam || todayIso().slice(0, 7);
 
-  const workoutsByDate = new Map(data.workouts.map((w) => [String(w.date), w]));
+  const workoutsByDate = new Map(
+    data.workouts.map((w) => [
+      String(w.date),
+      { title: w.title, exerciseCount: w.blocks.reduce((n, b) => n + b.exercises.length, 0) },
+    ])
+  );
 
   return (
     <div className="space-y-5">

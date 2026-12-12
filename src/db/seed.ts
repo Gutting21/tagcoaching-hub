@@ -5,6 +5,7 @@ import {
   exercises,
   programs,
   workouts,
+  workoutBlocks,
   workoutExercises,
   assignments,
   clientGroups,
@@ -163,11 +164,12 @@ async function main() {
         .insert(workouts)
         .values({ programId: program.id, date: spec.date, title: spec.label })
         .returning();
+      const [block] = await db.insert(workoutBlocks).values({ workoutId: w.id, order: 1, name: "" }).returning();
       let order = 1;
       for (const item of spec.items) {
         const ex = exByName.get(item.exercise)!;
         await db.insert(workoutExercises).values({
-          workoutId: w.id,
+          blockId: block.id,
           order: order++,
           exerciseId: ex.id,
           sets: item.sets,

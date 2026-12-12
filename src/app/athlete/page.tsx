@@ -34,7 +34,9 @@ export default async function AthleteDashboard() {
                     {w.programName}
                     {w.title ? ` — ${w.title}` : ""}
                   </p>
-                  <p className="text-xs text-slate-500">{w.exercises.map((e) => e.exerciseName).join(", ")}</p>
+                  <p className="text-xs text-slate-500">
+                    {w.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseName)).join(", ")}
+                  </p>
                 </div>
                 <Link href={`/athlete/training?date=${today}`} className="text-sm font-medium text-sky-600 hover:text-sky-700 whitespace-nowrap">
                   Log this →

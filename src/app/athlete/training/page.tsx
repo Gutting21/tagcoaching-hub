@@ -44,41 +44,57 @@ export default async function AthleteTrainingPage({
           <Card key={w.id}>
             <CardHeader title={`${w.programName}${w.title ? ` — ${w.title}` : ""}`} subtitle={formatDate(date)} />
             <div className="divide-y divide-slate-100">
-              {w.exercises.map((ex) => (
-                <div key={ex.id} className="p-5">
-                  <p className="text-sm font-medium text-slate-900">{ex.exerciseName}</p>
-                  <p className="text-xs text-slate-500 mb-3">
-                    {ex.sets} x {ex.reps} {ex.load && ex.load !== "-" ? `@ ${ex.load}` : ""}{" "}
-                    {ex.targetRpe && ex.targetRpe !== "-" ? `· RPE ${ex.targetRpe}` : ""}
-                    {ex.restSec ? ` · rest ${ex.restSec}s` : ""}
-                  </p>
-                  <form action={addTrainingLogAction.bind(null, client.id)} className="grid sm:grid-cols-6 gap-2 items-end">
-                    <input type="hidden" name="exerciseId" value={ex.exerciseId} />
-                    <input type="hidden" name="date" value={date} />
-                    <div>
-                      <label className={labelClass}>Set #</label>
-                      <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Weight</label>
-                      <input name="weight" type="number" step="0.5" className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Reps</label>
-                      <input name="reps" type="number" className={inputClass} />
-                    </div>
-                    <div>
-                      <label className={labelClass}>RPE</label>
-                      <input name="rpe" type="number" step="0.5" className={inputClass} />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <button type="submit" className={buttonSecondary + " w-full"}>
-                        Log Set
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              ))}
+              {w.blocks.map((block, blockIndex) => {
+                const letter = String.fromCharCode(65 + blockIndex);
+                const isSuperset = block.exercises.length > 1;
+                return (
+                  <div key={block.id}>
+                    {(block.name || isSuperset) && (
+                      <p className="px-5 pt-4 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                        {block.name || `Superset ${letter}`}
+                      </p>
+                    )}
+                    {block.exercises.map((ex, exIndex) => (
+                      <div key={ex.id} className="p-5">
+                        <p className="text-sm font-medium text-slate-900">
+                          {isSuperset && <span className="text-slate-400 mr-1">{letter}{exIndex + 1}</span>}
+                          {ex.exerciseName}
+                        </p>
+                        <p className="text-xs text-slate-500 mb-3">
+                          {ex.sets} x {ex.reps} {ex.load && ex.load !== "-" ? `@ ${ex.load}` : ""}{" "}
+                          {ex.targetRpe && ex.targetRpe !== "-" ? `· RPE ${ex.targetRpe}` : ""}
+                          {ex.restSec ? ` · rest ${ex.restSec}s` : ""}
+                        </p>
+                        <form action={addTrainingLogAction.bind(null, client.id)} className="grid sm:grid-cols-6 gap-2 items-end">
+                          <input type="hidden" name="exerciseId" value={ex.exerciseId} />
+                          <input type="hidden" name="date" value={date} />
+                          <div>
+                            <label className={labelClass}>Set #</label>
+                            <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
+                          </div>
+                          <div>
+                            <label className={labelClass}>Weight</label>
+                            <input name="weight" type="number" step="0.5" className={inputClass} />
+                          </div>
+                          <div>
+                            <label className={labelClass}>Reps</label>
+                            <input name="reps" type="number" className={inputClass} />
+                          </div>
+                          <div>
+                            <label className={labelClass}>RPE</label>
+                            <input name="rpe" type="number" step="0.5" className={inputClass} />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <button type="submit" className={buttonSecondary + " w-full"}>
+                              Log Set
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           </Card>
         ))

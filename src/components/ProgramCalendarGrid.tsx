@@ -6,7 +6,7 @@ const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export type CalendarWorkout = {
   title: string | null;
-  exercises: { id: number }[];
+  exerciseCount: number;
 };
 
 /**
@@ -56,7 +56,7 @@ export function ProgramCalendarGrid({
               const workout = workoutsByDate.get(iso);
               const inMonth = isSameMonth(iso, month);
               const isToday = iso === today;
-              const exerciseCount = workout?.exercises.length ?? 0;
+              const exerciseCount = workout?.exerciseCount ?? 0;
               return (
                 <Link
                   key={iso}

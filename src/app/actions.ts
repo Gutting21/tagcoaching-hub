@@ -7,6 +7,7 @@ import {
   exercises,
   programs,
   workouts,
+  workoutBlocks,
   workoutExercises,
   assignments,
   clientGroups,
@@ -158,16 +159,9 @@ async function findOrCreateWorkout(programId: number, isoDate: string) {
   return created;
 }
 
-export async function addWorkoutExerciseAction(programId: number, isoDate: string, formData: FormData) {
-  await requireSession("COACH");
-  const workout = await findOrCreateWorkout(programId, isoDate);
-  const existingCount = await db
-    .select({ id: workoutExercises.id })
-    .from(workoutExercises)
-    .where(eq(workoutExercises.workoutId, workout.id));
-  await db.insert(workoutExercises).values({
-    workoutId: workout.id,
-    order: num(formData.get("order")) ?? existingCount.length + 1,
+function exerciseFieldsFromForm(formData: FormData, orderFallback: number) {
+  return {
+    order: num(formData.get("order")) ?? orderFallback,
     exerciseId: num(formData.get("exerciseId"))!,
     sets: num(formData.get("sets")) ?? 1,
     reps: str(formData.get("reps")) || "-",
@@ -175,7 +169,32 @@ export async function addWorkoutExerciseAction(programId: number, isoDate: strin
     targetRpe: str(formData.get("targetRpe")),
     restSec: num(formData.get("restSec")),
     notes: str(formData.get("notes")),
-  });
+  };
+}
+
+// Creates a brand-new block in the day's workout (lazily creating the workout
+// itself too, if needed) and adds its first exercise in one step — this is
+// the normal "+ Add Exercise" entry point on an empty day. Giving the block a
+// name is optional; leave it blank for a plain exercise with no superset.
+export async function addWorkoutBlockAction(programId: number, isoDate: string, formData: FormData) {
+  await requireSession("COACH");
+  const workout = await findOrCreateWorkout(programId, isoDate);
+  const existingBlocks = await db.select({ id: workoutBlocks.id }).from(workoutBlocks).where(eq(workoutBlocks.workoutId, workout.id));
+  const [block] = await db
+    .insert(workoutBlocks)
+    .values({ workoutId: workout.id, order: existingBlocks.length + 1, name: str(formData.get("blockName")) })
+    .returning();
+  await db.insert(workoutExercises).values({ blockId: block.id, ...exerciseFieldsFromForm(formData, 1) });
+  revalidatePath(`/coach/programs/${programId}/day`);
+  revalidatePath(`/coach/programs/${programId}`);
+}
+
+// Adds another exercise into an EXISTING block — this is how a block becomes
+// a superset (2+ exercises sharing a block are labeled A1/A2/... in the UI).
+export async function addWorkoutExerciseAction(blockId: number, programId: number, formData: FormData) {
+  await requireSession("COACH");
+  const existingCount = await db.select({ id: workoutExercises.id }).from(workoutExercises).where(eq(workoutExercises.blockId, blockId));
+  await db.insert(workoutExercises).values({ blockId, ...exerciseFieldsFromForm(formData, existingCount.length + 1) });
   revalidatePath(`/coach/programs/${programId}/day`);
   revalidatePath(`/coach/programs/${programId}`);
 }
@@ -183,6 +202,19 @@ export async function addWorkoutExerciseAction(programId: number, isoDate: strin
 export async function deleteWorkoutExerciseAction(id: number, programId: number) {
   await requireSession("COACH");
   await db.delete(workoutExercises).where(eq(workoutExercises.id, id));
+  revalidatePath(`/coach/programs/${programId}/day`);
+  revalidatePath(`/coach/programs/${programId}`);
+}
+
+export async function renameWorkoutBlockAction(blockId: number, programId: number, formData: FormData) {
+  await requireSession("COACH");
+  await db.update(workoutBlocks).set({ name: str(formData.get("name")) }).where(eq(workoutBlocks.id, blockId));
+  revalidatePath(`/coach/programs/${programId}/day`);
+}
+
+export async function deleteWorkoutBlockAction(blockId: number, programId: number) {
+  await requireSession("COACH");
+  await db.delete(workoutBlocks).where(eq(workoutBlocks.id, blockId));
   revalidatePath(`/coach/programs/${programId}/day`);
   revalidatePath(`/coach/programs/${programId}`);
 }
@@ -223,19 +255,26 @@ export async function duplicateProgramAction(programId: number, formData: FormDa
         .insert(workouts)
         .values({ programId: copy.id, date: shiftedDate, title: w.title })
         .returning();
-      const items = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, w.id)).orderBy(asc(workoutExercises.order));
-      for (const item of items) {
-        await db.insert(workoutExercises).values({
-          workoutId: newWorkout.id,
-          order: item.order,
-          exerciseId: item.exerciseId,
-          sets: item.sets,
-          reps: item.reps,
-          load: item.load,
-          targetRpe: item.targetRpe,
-          restSec: item.restSec,
-          notes: item.notes,
-        });
+      const sourceBlocks = await db.select().from(workoutBlocks).where(eq(workoutBlocks.workoutId, w.id)).orderBy(asc(workoutBlocks.order));
+      for (const block of sourceBlocks) {
+        const [newBlock] = await db
+          .insert(workoutBlocks)
+          .values({ workoutId: newWorkout.id, order: block.order, name: block.name })
+          .returning();
+        const items = await db.select().from(workoutExercises).where(eq(workoutExercises.blockId, block.id)).orderBy(asc(workoutExercises.order));
+        for (const item of items) {
+          await db.insert(workoutExercises).values({
+            blockId: newBlock.id,
+            order: item.order,
+            exerciseId: item.exerciseId,
+            sets: item.sets,
+            reps: item.reps,
+            load: item.load,
+            targetRpe: item.targetRpe,
+            restSec: item.restSec,
+            notes: item.notes,
+          });
+        }
       }
     }
   }
