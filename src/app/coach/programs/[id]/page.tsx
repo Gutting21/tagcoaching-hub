@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/session";
-import { getProgramWithWorkouts } from "@/lib/queries";
+import { getProgramWithWorkouts, getExercises } from "@/lib/queries";
 import { duplicateProgramAction } from "@/app/actions";
 import { Card, CardHeader, inputClass, labelClass, buttonPrimary } from "@/components/ui";
-import { ProgramCalendarGrid } from "@/components/ProgramCalendarGrid";
+import { CalendarBuilder, type DayData } from "@/components/CalendarBuilder";
 import { todayIso } from "@/lib/calendar";
 import { formatDate } from "@/lib/calc";
 
@@ -22,13 +22,12 @@ export default async function ProgramDetailPage({
   if (!data) notFound();
   const { month: monthParam } = await searchParams;
   const month = monthParam || todayIso().slice(0, 7);
+  const exercisesList = await getExercises();
 
-  const workoutsByDate = new Map(
-    data.workouts.map((w) => [
-      String(w.date),
-      { title: w.title, exerciseCount: w.blocks.reduce((n, b) => n + b.exercises.length, 0) },
-    ])
-  );
+  const days: Record<string, DayData> = {};
+  for (const w of data.workouts) {
+    days[String(w.date)] = { workoutId: w.id, title: w.title, blocks: w.blocks };
+  }
 
   return (
     <div className="space-y-5">
@@ -42,11 +41,13 @@ export default async function ProgramDetailPage({
         </Link>
       </div>
 
-      <ProgramCalendarGrid
+      <CalendarBuilder
+        programId={programId}
         month={month}
-        workoutsByDate={workoutsByDate}
-        monthHref={(m) => `/coach/programs/${programId}?month=${m}`}
-        dayHref={(iso) => `/coach/programs/${programId}/day?date=${iso}`}
+        basePath={`/coach/programs/${programId}`}
+        dayEditorBase={`/coach/programs/${programId}/day`}
+        days={days}
+        exercisesList={exercisesList}
       />
 
       <Card>

@@ -283,6 +283,133 @@ export async function duplicateProgramAction(programId: number, formData: FormDa
   redirect(`/coach/programs/${copy.id}`);
 }
 
+// Moves a day's entire workout to a different date. If the target date
+// already has a workout for this program, the dragged workout's blocks are
+// appended to it (merged) and the now-empty source workout row is removed,
+// since (programId, date) must stay unique.
+export async function rescheduleWorkoutAction(workoutId: number, programId: number, targetDate: string) {
+  await requireSession("COACH");
+  const [target] = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.programId, programId), eq(workouts.date, targetDate)))
+    .limit(1);
+
+  if (!target) {
+    await db.update(workouts).set({ date: targetDate }).where(eq(workouts.id, workoutId));
+  } else if (target.id !== workoutId) {
+    const existingBlocks = await db.select({ id: workoutBlocks.id }).from(workoutBlocks).where(eq(workoutBlocks.workoutId, target.id));
+    const sourceBlocks = await db.select().from(workoutBlocks).where(eq(workoutBlocks.workoutId, workoutId)).orderBy(asc(workoutBlocks.order));
+    let nextOrder = existingBlocks.length + 1;
+    for (const b of sourceBlocks) {
+      await db.update(workoutBlocks).set({ workoutId: target.id, order: nextOrder }).where(eq(workoutBlocks.id, b.id));
+      nextOrder++;
+    }
+    await db.delete(workouts).where(eq(workouts.id, workoutId));
+  }
+
+  revalidatePath(`/coach/programs/${programId}`);
+  revalidatePath(`/coach/programs/${programId}/day`);
+}
+
+// Drag an exercise from the Exercise Library straight onto a calendar day —
+// creates the workout for that day if needed, and a brand-new block with
+// sensible defaults (3x8), ready to fine-tune.
+export async function quickAddExerciseAction(programId: number, isoDate: string, exerciseId: number) {
+  await requireSession("COACH");
+  const workout = await findOrCreateWorkout(programId, isoDate);
+  const existingBlocks = await db.select({ id: workoutBlocks.id }).from(workoutBlocks).where(eq(workoutBlocks.workoutId, workout.id));
+  const [block] = await db
+    .insert(workoutBlocks)
+    .values({ workoutId: workout.id, order: existingBlocks.length + 1, name: "" })
+    .returning();
+  await db.insert(workoutExercises).values({ blockId: block.id, order: 1, exerciseId, sets: 3, reps: "8", load: "", targetRpe: "", restSec: null, notes: "" });
+  revalidatePath(`/coach/programs/${programId}`);
+  revalidatePath(`/coach/programs/${programId}/day`);
+}
+
+// Drag an exercise from the Exercise Library directly onto an EXISTING
+// block — pairs it in as part of that block/superset instead of starting a
+// new one.
+export async function quickAddExerciseToBlockAction(blockId: number, programId: number, exerciseId: number) {
+  await requireSession("COACH");
+  const existingCount = await db.select({ id: workoutExercises.id }).from(workoutExercises).where(eq(workoutExercises.blockId, blockId));
+  await db.insert(workoutExercises).values({ blockId, order: existingCount.length + 1, exerciseId, sets: 3, reps: "8", load: "", targetRpe: "", restSec: null, notes: "" });
+  revalidatePath(`/coach/programs/${programId}`);
+  revalidatePath(`/coach/programs/${programId}/day`);
+}
+
+// Moves an already-placed exercise by drag-and-drop. Three cases in one:
+// reordering within its own block (destination.blockId === its current
+// block, with beforeExerciseId marking where it was dropped), regrouping
+// into a different existing block on the same day (joins/creates a
+// superset), or moving to a different day entirely (a fresh block is
+// created there). Whichever block it lands in gets fully resequenced, and
+// an emptied source block is cleaned up.
+export async function moveWorkoutExerciseAction(
+  exerciseId: number,
+  programId: number,
+  destination: { date: string } | { blockId: number; beforeExerciseId?: number }
+) {
+  await requireSession("COACH");
+  const [source] = await db.select().from(workoutExercises).where(eq(workoutExercises.id, exerciseId)).limit(1);
+  if (!source) return;
+  const sourceBlockId = source.blockId;
+
+  let targetBlockId: number;
+  let beforeId: number | undefined;
+  if ("date" in destination) {
+    const workout = await findOrCreateWorkout(programId, destination.date);
+    const existingBlocks = await db.select({ id: workoutBlocks.id }).from(workoutBlocks).where(eq(workoutBlocks.workoutId, workout.id));
+    const [block] = await db
+      .insert(workoutBlocks)
+      .values({ workoutId: workout.id, order: existingBlocks.length + 1, name: "" })
+      .returning();
+    targetBlockId = block.id;
+  } else {
+    targetBlockId = destination.blockId;
+    beforeId = destination.beforeExerciseId;
+  }
+
+  const targetItems = (
+    await db
+      .select({ id: workoutExercises.id })
+      .from(workoutExercises)
+      .where(eq(workoutExercises.blockId, targetBlockId))
+      .orderBy(asc(workoutExercises.order))
+  ).filter((r) => r.id !== exerciseId);
+
+  let insertAt = targetItems.length;
+  if (beforeId != null) {
+    const idx = targetItems.findIndex((r) => r.id === beforeId);
+    if (idx !== -1) insertAt = idx;
+  }
+  targetItems.splice(insertAt, 0, { id: exerciseId });
+
+  await db.update(workoutExercises).set({ blockId: targetBlockId }).where(eq(workoutExercises.id, exerciseId));
+  for (let i = 0; i < targetItems.length; i++) {
+    await db.update(workoutExercises).set({ order: i + 1 }).where(eq(workoutExercises.id, targetItems[i].id));
+  }
+
+  if (sourceBlockId !== targetBlockId) {
+    const remaining = await db
+      .select({ id: workoutExercises.id })
+      .from(workoutExercises)
+      .where(eq(workoutExercises.blockId, sourceBlockId))
+      .orderBy(asc(workoutExercises.order));
+    if (remaining.length === 0) {
+      await db.delete(workoutBlocks).where(eq(workoutBlocks.id, sourceBlockId));
+    } else {
+      for (let i = 0; i < remaining.length; i++) {
+        await db.update(workoutExercises).set({ order: i + 1 }).where(eq(workoutExercises.id, remaining[i].id));
+      }
+    }
+  }
+
+  revalidatePath(`/coach/programs/${programId}`);
+  revalidatePath(`/coach/programs/${programId}/day`);
+}
+
 // ---------------- Coach: Program Assignments ----------------
 
 export async function createPersonalProgramAction(clientId: number, formData: FormData) {

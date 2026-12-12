@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/session";
-import { getClientDetail, getActiveAssignment, getProgramWithWorkouts, getPrograms } from "@/lib/queries";
+import { getClientDetail, getActiveAssignment, getProgramWithWorkouts, getPrograms, getExercises } from "@/lib/queries";
 import { assignProgramAction, createPersonalProgramAction } from "@/app/actions";
 import { Card, CardHeader, EmptyState, inputClass, labelClass, buttonPrimary, buttonSecondary } from "@/components/ui";
-import { ProgramCalendarGrid } from "@/components/ProgramCalendarGrid";
+import { CalendarBuilder, type DayData } from "@/components/CalendarBuilder";
 import { todayIso } from "@/lib/calendar";
 
 export default async function ClientCalendarPage({
@@ -45,12 +45,14 @@ export default async function ClientCalendarPage({
 async function ActiveProgramCalendar({ clientId, programId, month }: { clientId: number; programId: number; month: string }) {
   const data = await getProgramWithWorkouts(programId);
   if (!data) return <Card><EmptyState message="That program couldn't be found." /></Card>;
-  const workoutsByDate = new Map(
-    data.workouts.map((w) => [
-      String(w.date),
-      { title: w.title, exerciseCount: w.blocks.reduce((n, b) => n + b.exercises.length, 0) },
-    ])
-  );
+  const exercisesList = await getExercises();
+
+  const days: Record<string, DayData> = {};
+  for (const w of data.workouts) {
+    days[String(w.date)] = { workoutId: w.id, title: w.title, blocks: w.blocks };
+  }
+
+  const basePath = `/coach/clients/${clientId}/calendar`;
 
   return (
     <div className="space-y-5">
@@ -63,13 +65,14 @@ async function ActiveProgramCalendar({ clientId, programId, month }: { clientId:
           Manage program settings →
         </Link>
       </Card>
-      <ProgramCalendarGrid
+      <CalendarBuilder
+        programId={programId}
         month={month}
-        workoutsByDate={workoutsByDate}
-        monthHref={(m) => `/coach/clients/${clientId}/calendar?month=${m}`}
-        dayHref={(iso) =>
-          `/coach/programs/${programId}/day?date=${iso}&back=${encodeURIComponent(`/coach/clients/${clientId}/calendar?month=${month}`)}`
-        }
+        basePath={basePath}
+        dayEditorBase={`/coach/programs/${programId}/day`}
+        backParam={`${basePath}?month=${month}`}
+        days={days}
+        exercisesList={exercisesList}
       />
     </div>
   );
