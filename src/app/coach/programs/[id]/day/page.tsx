@@ -11,23 +11,25 @@ export default async function WorkoutDayPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; back?: string }>;
 }) {
   const { id } = await params;
   const programId = Number(id);
   await requireSession("COACH");
-  const { date } = await searchParams;
+  const { date, back } = await searchParams;
   if (!date) notFound();
   const programsList = await getPrograms();
   const program = programsList.find((p) => p.id === programId);
   if (!program) notFound();
   const workout = await getWorkoutForDate(programId, date);
   const exercisesList = await getExercises();
+  // Only ever trust an internal /coach/... path here, never an open redirect target.
+  const backHref = back && back.startsWith("/coach/") ? back : `/coach/programs/${programId}`;
 
   return (
     <div className="space-y-5">
       <div>
-        <Link href={`/coach/programs/${programId}`} className="text-sm text-sky-600 hover:text-sky-700">
+        <Link href={backHref} className="text-sm text-sky-600 hover:text-sky-700">
           ← {program.name}
         </Link>
         <h1 className="text-xl font-semibold text-slate-900 mt-1">{formatDate(date)}</h1>

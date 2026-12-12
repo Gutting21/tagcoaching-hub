@@ -246,6 +246,26 @@ export async function duplicateProgramAction(programId: number, formData: FormDa
 
 // ---------------- Coach: Program Assignments ----------------
 
+export async function createPersonalProgramAction(clientId: number, formData: FormData) {
+  const session = await requireSession("COACH");
+  const { client } = await requireClientAccess(clientId);
+  if (client.coachId !== session.userId) throw new Error("Not authorized.");
+  const name = str(formData.get("name")) || "New Program";
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [program] = await db.insert(programs).values({ name, description: "", level: "" }).returning();
+
+  await db
+    .update(assignments)
+    .set({ status: "COMPLETED", endDate: today })
+    .where(and(eq(assignments.clientId, clientId), eq(assignments.status, "ACTIVE")));
+
+  await db.insert(assignments).values({ clientId, programId: program.id, startDate: today, status: "ACTIVE" });
+
+  revalidatePath(`/coach/clients/${clientId}`);
+  redirect(`/coach/clients/${clientId}/calendar`);
+}
+
 export async function assignProgramAction(formData: FormData) {
   const session = await requireSession("COACH");
   const clientId = num(formData.get("clientId"))!;
@@ -262,6 +282,7 @@ export async function assignProgramAction(formData: FormData) {
 
   await db.insert(assignments).values({ clientId, programId, startDate: today, status: "ACTIVE" });
   revalidatePath(`/coach/clients/${clientId}`);
+  revalidatePath(`/coach/clients/${clientId}/calendar`);
 }
 
 export async function assignProgramToGroupAction(formData: FormData) {

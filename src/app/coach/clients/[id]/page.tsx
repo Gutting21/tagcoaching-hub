@@ -19,6 +19,7 @@ import {
 import { estimate1RM, formatDate, MAIN_LIFTS } from "@/lib/calc";
 import {
   assignProgramAction,
+  createPersonalProgramAction,
   updateClientAction,
   resetClientPasswordAction,
   updateAssignmentStatusAction,
@@ -29,7 +30,7 @@ import {
   setHabitLogAction,
   addBodyMetricAction,
 } from "@/app/actions";
-import { Card, CardHeader, Badge, statusColor, EmptyState, inputClass, labelClass, buttonPrimary } from "@/components/ui";
+import { Card, CardHeader, Badge, statusColor, EmptyState, inputClass, labelClass, buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Tabs } from "@/components/Tabs";
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -159,13 +160,26 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <div className="space-y-5">
-        <Card className="p-5 space-y-1">
+        <Card className="p-5 space-y-2">
           <p className="text-xs font-medium text-slate-500">Current Program</p>
           <p className="text-sm font-semibold text-slate-900">{activeAssignment?.programName ?? "None assigned"}</p>
           {activeAssignment && <p className="text-xs text-slate-400">since {formatDate(activeAssignment.startDate)}</p>}
+          <Link href={`/coach/clients/${clientId}/calendar`} className={buttonPrimary + " w-full justify-center"}>
+            Open Calendar →
+          </Link>
         </Card>
         <Card>
-          <CardHeader title="Assign a Program" subtitle="Starts today" />
+          <CardHeader title="Start a New Program" subtitle={`Build a calendar from scratch just for ${client.name.split(" ")[0]}`} />
+          <form action={createPersonalProgramAction.bind(null, clientId)} className="p-5 space-y-3">
+            <div>
+              <label className={labelClass}>Program Name</label>
+              <input name="name" defaultValue={`${client.name}'s Program`} required className={inputClass} />
+            </div>
+            <button type="submit" className={buttonSecondary + " w-full"}>Create &amp; Open Calendar</button>
+          </form>
+        </Card>
+        <Card>
+          <CardHeader title="Assign an Existing Program" subtitle="Starts today" />
           <form action={assignProgramAction} className="p-5 space-y-3">
             <input type="hidden" name="clientId" value={clientId} />
             <div>
