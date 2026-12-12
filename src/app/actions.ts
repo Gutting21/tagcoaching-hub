@@ -120,6 +120,15 @@ export async function createExerciseAction(formData: FormData) {
   revalidatePath("/coach/exercises");
 }
 
+export async function updateExerciseVideoAction(exerciseId: number, formData: FormData) {
+  await requireSession("COACH");
+  await db
+    .update(exercises)
+    .set({ videoLink: str(formData.get("videoLink")) })
+    .where(eq(exercises.id, exerciseId));
+  revalidatePath("/coach/exercises");
+}
+
 // ---------------- Coach: Workout Builder ----------------
 
 export async function createProgramAction(formData: FormData) {
