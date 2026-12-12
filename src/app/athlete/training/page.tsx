@@ -1,22 +1,22 @@
 import { getCurrentClient } from "@/lib/currentClient";
-import { getActiveAssignment, getProgramWithDays, getExercises, getTrainingLogs } from "@/lib/queries";
+import { getTodayWorkoutsForClient, getExercises, getTrainingLogs } from "@/lib/queries";
 import { addTrainingLogAction, deleteTrainingLogAction } from "@/app/actions";
+import { todayIso } from "@/lib/calendar";
 import { estimate1RM, formatDate } from "@/lib/calc";
 import { Card, CardHeader, EmptyState, inputClass, labelClass, buttonPrimary, buttonSecondary } from "@/components/ui";
 
 export default async function AthleteTrainingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ day?: string }>;
+  searchParams: Promise<{ date?: string }>;
 }) {
   const { client } = await getCurrentClient();
-  const { day } = await searchParams;
-  const activeAssignment = await getActiveAssignment(client.id);
-  const program = activeAssignment ? await getProgramWithDays(activeAssignment.programId) : null;
-  const selectedDay = day && program ? program.days.find((d) => d.id === Number(day)) : null;
+  const { date: dateParam } = await searchParams;
+  const today = todayIso();
+  const date = dateParam || today;
+  const workoutsForDate = await getTodayWorkoutsForClient(client.id, date);
   const exercisesList = await getExercises();
   const logs = await getTrainingLogs(client.id);
-  const today = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="space-y-5">
@@ -25,44 +25,63 @@ export default async function AthleteTrainingPage({
         <p className="text-sm text-slate-500 mt-1">Log your sets as you go — your coach sees this instantly.</p>
       </div>
 
-      {selectedDay && (
+      <form method="get" className="flex items-end gap-3">
+        <div>
+          <label className={labelClass}>View Date</label>
+          <input name="date" type="date" defaultValue={date} className={inputClass} />
+        </div>
+        <button type="submit" className={buttonSecondary}>
+          Go
+        </button>
+      </form>
+
+      {workoutsForDate.length === 0 ? (
         <Card>
-          <CardHeader title={`Today's Workout: Week ${selectedDay.week}, Day ${selectedDay.day} — ${selectedDay.dayLabel}`} />
-          <div className="divide-y divide-slate-100">
-            {selectedDay.exercises.map((ex) => (
-              <div key={ex.id} className="p-5">
-                <p className="text-sm font-medium text-slate-900">{ex.exerciseName}</p>
-                <p className="text-xs text-slate-500 mb-3">
-                  {ex.sets} x {ex.reps} {ex.load && ex.load !== "-" ? `@ ${ex.load}` : ""} {ex.targetRpe && ex.targetRpe !== "-" ? `· RPE ${ex.targetRpe}` : ""}
-                  {ex.restSec ? ` · rest ${ex.restSec}s` : ""}
-                </p>
-                <form action={addTrainingLogAction.bind(null, client.id)} className="grid sm:grid-cols-6 gap-2 items-end">
-                  <input type="hidden" name="exerciseId" value={ex.exerciseId} />
-                  <input type="hidden" name="date" value={today} />
-                  <div>
-                    <label className={labelClass}>Set #</label>
-                    <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Weight</label>
-                    <input name="weight" type="number" step="0.5" className={inputClass} />
-                  </div>
-                  <div>
-                    <label className={labelClass}>Reps</label>
-                    <input name="reps" type="number" className={inputClass} />
-                  </div>
-                  <div>
-                    <label className={labelClass}>RPE</label>
-                    <input name="rpe" type="number" step="0.5" className={inputClass} />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <button type="submit" className={buttonSecondary + " w-full"}>Log Set</button>
-                  </div>
-                </form>
-              </div>
-            ))}
-          </div>
+          <EmptyState message={`Nothing scheduled for ${formatDate(date)}.`} />
         </Card>
+      ) : (
+        workoutsForDate.map((w) => (
+          <Card key={w.id}>
+            <CardHeader title={`${w.programName}${w.title ? ` — ${w.title}` : ""}`} subtitle={formatDate(date)} />
+            <div className="divide-y divide-slate-100">
+              {w.exercises.map((ex) => (
+                <div key={ex.id} className="p-5">
+                  <p className="text-sm font-medium text-slate-900">{ex.exerciseName}</p>
+                  <p className="text-xs text-slate-500 mb-3">
+                    {ex.sets} x {ex.reps} {ex.load && ex.load !== "-" ? `@ ${ex.load}` : ""}{" "}
+                    {ex.targetRpe && ex.targetRpe !== "-" ? `· RPE ${ex.targetRpe}` : ""}
+                    {ex.restSec ? ` · rest ${ex.restSec}s` : ""}
+                  </p>
+                  <form action={addTrainingLogAction.bind(null, client.id)} className="grid sm:grid-cols-6 gap-2 items-end">
+                    <input type="hidden" name="exerciseId" value={ex.exerciseId} />
+                    <input type="hidden" name="date" value={date} />
+                    <div>
+                      <label className={labelClass}>Set #</label>
+                      <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Weight</label>
+                      <input name="weight" type="number" step="0.5" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Reps</label>
+                      <input name="reps" type="number" className={inputClass} />
+                    </div>
+                    <div>
+                      <label className={labelClass}>RPE</label>
+                      <input name="rpe" type="number" step="0.5" className={inputClass} />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <button type="submit" className={buttonSecondary + " w-full"}>
+                        Log Set
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ))
       )}
 
       <Card>
@@ -72,7 +91,9 @@ export default async function AthleteTrainingPage({
             <label className={labelClass}>Exercise</label>
             <select name="exerciseId" required className={inputClass}>
               {exercisesList.map((e) => (
-                <option key={e.id} value={e.id}>{e.name}</option>
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
               ))}
             </select>
           </div>
@@ -92,7 +113,9 @@ export default async function AthleteTrainingPage({
             <label className={labelClass}>Reps</label>
             <input name="reps" type="number" className={inputClass} />
           </div>
-          <button type="submit" className={buttonPrimary}>Add Set</button>
+          <button type="submit" className={buttonPrimary}>
+            Add Set
+          </button>
         </form>
       </Card>
 

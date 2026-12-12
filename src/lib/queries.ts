@@ -4,9 +4,11 @@ import {
   clients,
   exercises,
   programs,
-  programDays,
-  programExercises,
+  workouts,
+  workoutExercises,
   assignments,
+  clientGroups,
+  clientGroupMembers,
   trainingLogs,
   nutritionLogs,
   habitLogs,
@@ -111,42 +113,111 @@ export async function getPrograms() {
   return db.select().from(programs).orderBy(asc(programs.name));
 }
 
-export async function getProgramWithDays(programId: number) {
+export async function getProgramWithWorkouts(programId: number) {
   const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1);
   if (!program) return null;
-  const days = await db
+  const workoutRows = await db
     .select()
-    .from(programDays)
-    .where(eq(programDays.programId, programId))
-    .orderBy(asc(programDays.week), asc(programDays.day));
-  const dayIds = days.map((d) => d.id);
-  const exList = dayIds.length
+    .from(workouts)
+    .where(eq(workouts.programId, programId))
+    .orderBy(asc(workouts.date));
+  const workoutIds = workoutRows.map((w) => w.id);
+  const exList = workoutIds.length
     ? await db
         .select({
-          id: programExercises.id,
-          programDayId: programExercises.programDayId,
-          order: programExercises.order,
-          sets: programExercises.sets,
-          reps: programExercises.reps,
-          load: programExercises.load,
-          targetRpe: programExercises.targetRpe,
-          restSec: programExercises.restSec,
-          notes: programExercises.notes,
-          exerciseId: programExercises.exerciseId,
+          id: workoutExercises.id,
+          workoutId: workoutExercises.workoutId,
+          order: workoutExercises.order,
+          sets: workoutExercises.sets,
+          reps: workoutExercises.reps,
+          load: workoutExercises.load,
+          targetRpe: workoutExercises.targetRpe,
+          restSec: workoutExercises.restSec,
+          notes: workoutExercises.notes,
+          exerciseId: workoutExercises.exerciseId,
           exerciseName: exercises.name,
         })
-        .from(programExercises)
-        .innerJoin(exercises, eq(programExercises.exerciseId, exercises.id))
-        .where(inArray(programExercises.programDayId, dayIds))
-        .orderBy(asc(programExercises.order))
+        .from(workoutExercises)
+        .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
+        .where(inArray(workoutExercises.workoutId, workoutIds))
+        .orderBy(asc(workoutExercises.order))
     : [];
 
-  const daysWithExercises = days.map((d) => ({
-    ...d,
-    exercises: exList.filter((e) => e.programDayId === d.id),
+  const workoutsWithExercises = workoutRows.map((w) => ({
+    ...w,
+    exercises: exList.filter((e) => e.workoutId === w.id),
   }));
 
-  return { program, days: daysWithExercises };
+  return { program, workouts: workoutsWithExercises };
+}
+
+export async function getWorkoutForDate(programId: number, isoDate: string) {
+  const [workout] = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.programId, programId), eq(workouts.date, isoDate)))
+    .limit(1);
+  if (!workout) return null;
+  const exList = await db
+    .select({
+      id: workoutExercises.id,
+      order: workoutExercises.order,
+      sets: workoutExercises.sets,
+      reps: workoutExercises.reps,
+      load: workoutExercises.load,
+      targetRpe: workoutExercises.targetRpe,
+      restSec: workoutExercises.restSec,
+      notes: workoutExercises.notes,
+      exerciseId: workoutExercises.exerciseId,
+      exerciseName: exercises.name,
+    })
+    .from(workoutExercises)
+    .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
+    .where(eq(workoutExercises.workoutId, workout.id))
+    .orderBy(asc(workoutExercises.order));
+  return { ...workout, exercises: exList };
+}
+
+// ---------------- Client Groups ----------------
+
+export async function getGroupsForCoach(coachId: number) {
+  const groups = await db
+    .select()
+    .from(clientGroups)
+    .where(eq(clientGroups.coachId, coachId))
+    .orderBy(asc(clientGroups.name));
+  const counts = await db
+    .select({ groupId: clientGroupMembers.groupId, clientId: clientGroupMembers.clientId })
+    .from(clientGroupMembers);
+  const countMap = new Map<number, number>();
+  for (const c of counts) countMap.set(c.groupId, (countMap.get(c.groupId) ?? 0) + 1);
+  return groups.map((g) => ({ ...g, memberCount: countMap.get(g.id) ?? 0 }));
+}
+
+export async function getGroupWithMembers(groupId: number) {
+  const [group] = await db.select().from(clientGroups).where(eq(clientGroups.id, groupId)).limit(1);
+  if (!group) return null;
+  const members = await db
+    .select({
+      clientId: clients.id,
+      name: users.name,
+      email: users.email,
+    })
+    .from(clientGroupMembers)
+    .innerJoin(clients, eq(clientGroupMembers.clientId, clients.id))
+    .innerJoin(users, eq(clients.userId, users.id))
+    .where(eq(clientGroupMembers.groupId, groupId))
+    .orderBy(asc(users.name));
+  return { group, members };
+}
+
+export async function getGroupsForClient(clientId: number) {
+  return db
+    .select({ id: clientGroups.id, name: clientGroups.name })
+    .from(clientGroupMembers)
+    .innerJoin(clientGroups, eq(clientGroupMembers.groupId, clientGroups.id))
+    .where(eq(clientGroupMembers.clientId, clientId))
+    .orderBy(asc(clientGroups.name));
 }
 
 // ---------------- Assignments ----------------
@@ -157,18 +228,21 @@ export async function getAssignmentsForClient(clientId: number) {
       id: assignments.id,
       programId: assignments.programId,
       programName: programs.name,
+      groupId: assignments.groupId,
+      groupName: clientGroups.name,
       startDate: assignments.startDate,
       endDate: assignments.endDate,
       status: assignments.status,
     })
     .from(assignments)
     .innerJoin(programs, eq(assignments.programId, programs.id))
+    .leftJoin(clientGroups, eq(assignments.groupId, clientGroups.id))
     .where(eq(assignments.clientId, clientId))
     .orderBy(desc(assignments.startDate));
 }
 
-export async function getActiveAssignment(clientId: number) {
-  const [row] = await db
+export async function getActiveAssignments(clientId: number) {
+  return db
     .select({
       id: assignments.id,
       programId: assignments.programId,
@@ -177,9 +251,22 @@ export async function getActiveAssignment(clientId: number) {
     })
     .from(assignments)
     .innerJoin(programs, eq(assignments.programId, programs.id))
-    .where(and(eq(assignments.clientId, clientId), eq(assignments.status, "ACTIVE")))
-    .limit(1);
-  return row ?? null;
+    .where(and(eq(assignments.clientId, clientId), eq(assignments.status, "ACTIVE")));
+}
+
+export async function getActiveAssignment(clientId: number) {
+  const rows = await getActiveAssignments(clientId);
+  return rows[0] ?? null;
+}
+
+export async function getTodayWorkoutsForClient(clientId: number, isoDate: string) {
+  const active = await getActiveAssignments(clientId);
+  const results = [];
+  for (const a of active) {
+    const workout = await getWorkoutForDate(a.programId, isoDate);
+    if (workout) results.push({ programName: a.programName, ...workout });
+  }
+  return results;
 }
 
 // ---------------- Training Log ----------------

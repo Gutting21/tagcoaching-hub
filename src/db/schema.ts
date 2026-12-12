@@ -72,7 +72,27 @@ export const exercises = pgTable("exercises", {
   cues: text("cues").default(""),
 });
 
-// ---------- Workout Builder: Programs -> Days -> Exercises ----------
+// ---------- Client Groups (named tags for mass-assigning programs to a team/cohort) ----------
+export const clientGroups = pgTable("client_groups", {
+  id: serial("id").primaryKey(),
+  coachId: integer("coach_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const clientGroupMembers = pgTable(
+  "client_group_members",
+  {
+    id: serial("id").primaryKey(),
+    groupId: integer("group_id").notNull().references(() => clientGroups.id, { onDelete: "cascade" }),
+    clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  },
+  (t) => ({
+    uniqGroupClient: uniqueIndex("client_group_members_group_client_idx").on(t.groupId, t.clientId),
+  })
+);
+
+// ---------- Workout Builder: Programs -> Workouts (real calendar dates) -> Exercises ----------
 export const programs = pgTable("programs", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -81,17 +101,22 @@ export const programs = pgTable("programs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const programDays = pgTable("program_days", {
-  id: serial("id").primaryKey(),
-  programId: integer("program_id").notNull().references(() => programs.id, { onDelete: "cascade" }),
-  week: integer("week").notNull(),
-  day: integer("day").notNull(),
-  dayLabel: text("day_label").default(""),
-});
+export const workouts = pgTable(
+  "workouts",
+  {
+    id: serial("id").primaryKey(),
+    programId: integer("program_id").notNull().references(() => programs.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    title: text("title").default(""), // optional label, e.g. "Lower A"
+  },
+  (t) => ({
+    uniqProgramDate: uniqueIndex("workouts_program_date_idx").on(t.programId, t.date),
+  })
+);
 
-export const programExercises = pgTable("program_exercises", {
+export const workoutExercises = pgTable("workout_exercises", {
   id: serial("id").primaryKey(),
-  programDayId: integer("program_day_id").notNull().references(() => programDays.id, { onDelete: "cascade" }),
+  workoutId: integer("workout_id").notNull().references(() => workouts.id, { onDelete: "cascade" }),
   order: integer("order").notNull(),
   exerciseId: integer("exercise_id").notNull().references(() => exercises.id),
   sets: integer("sets").notNull(),
@@ -102,11 +127,12 @@ export const programExercises = pgTable("program_exercises", {
   notes: text("notes").default(""),
 });
 
-// ---------- Program Assignments ----------
+// ---------- Program Assignments (to a client, optionally via a group) ----------
 export const assignments = pgTable("assignments", {
   id: serial("id").primaryKey(),
   clientId: integer("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
   programId: integer("program_id").notNull().references(() => programs.id),
+  groupId: integer("group_id").references(() => clientGroups.id, { onDelete: "set null" }),
   startDate: date("start_date").notNull(),
   endDate: date("end_date"),
   status: assignmentStatusEnum("status").default("ACTIVE").notNull(),
@@ -218,30 +244,43 @@ export const clientsRelations = relations(clients, ({ one, many }) => ({
   user: one(users, { fields: [clients.userId], references: [users.id] }),
   coach: one(users, { fields: [clients.coachId], references: [users.id] }),
   assignments: many(assignments),
+  groupMemberships: many(clientGroupMembers),
   trainingLogs: many(trainingLogs),
   nutritionLogs: many(nutritionLogs),
   habitLogs: many(habitLogs),
   bodyMetrics: many(bodyMetrics),
 }));
 
-export const programsRelations = relations(programs, ({ many }) => ({
-  days: many(programDays),
+export const clientGroupsRelations = relations(clientGroups, ({ one, many }) => ({
+  coach: one(users, { fields: [clientGroups.coachId], references: [users.id] }),
+  members: many(clientGroupMembers),
   assignments: many(assignments),
 }));
 
-export const programDaysRelations = relations(programDays, ({ one, many }) => ({
-  program: one(programs, { fields: [programDays.programId], references: [programs.id] }),
-  exercises: many(programExercises),
+export const clientGroupMembersRelations = relations(clientGroupMembers, ({ one }) => ({
+  group: one(clientGroups, { fields: [clientGroupMembers.groupId], references: [clientGroups.id] }),
+  client: one(clients, { fields: [clientGroupMembers.clientId], references: [clients.id] }),
 }));
 
-export const programExercisesRelations = relations(programExercises, ({ one }) => ({
-  day: one(programDays, { fields: [programExercises.programDayId], references: [programDays.id] }),
-  exercise: one(exercises, { fields: [programExercises.exerciseId], references: [exercises.id] }),
+export const programsRelations = relations(programs, ({ many }) => ({
+  workouts: many(workouts),
+  assignments: many(assignments),
+}));
+
+export const workoutsRelations = relations(workouts, ({ one, many }) => ({
+  program: one(programs, { fields: [workouts.programId], references: [programs.id] }),
+  exercises: many(workoutExercises),
+}));
+
+export const workoutExercisesRelations = relations(workoutExercises, ({ one }) => ({
+  workout: one(workouts, { fields: [workoutExercises.workoutId], references: [workouts.id] }),
+  exercise: one(exercises, { fields: [workoutExercises.exerciseId], references: [exercises.id] }),
 }));
 
 export const assignmentsRelations = relations(assignments, ({ one }) => ({
   client: one(clients, { fields: [assignments.clientId], references: [clients.id] }),
   program: one(programs, { fields: [assignments.programId], references: [programs.id] }),
+  group: one(clientGroups, { fields: [assignments.groupId], references: [clientGroups.id] }),
 }));
 
 export const trainingLogsRelations = relations(trainingLogs, ({ one }) => ({

@@ -6,9 +6,11 @@ import {
   clients,
   exercises,
   programs,
-  programDays,
-  programExercises,
+  workouts,
+  workoutExercises,
   assignments,
+  clientGroups,
+  clientGroupMembers,
   trainingLogs,
   nutritionLogs,
   habitLogs,
@@ -18,7 +20,7 @@ import {
   lessons,
   communityDocuments,
 } from "@/db/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, asc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/session";
@@ -145,22 +147,27 @@ export async function createProgramAction(formData: FormData) {
   redirect(`/coach/programs/${program.id}`);
 }
 
-export async function addProgramDayAction(programId: number, formData: FormData) {
-  await requireSession("COACH");
-  await db.insert(programDays).values({
-    programId,
-    week: num(formData.get("week")) ?? 1,
-    day: num(formData.get("day")) ?? 1,
-    dayLabel: str(formData.get("dayLabel")),
-  });
-  revalidatePath(`/coach/programs/${programId}`);
+async function findOrCreateWorkout(programId: number, isoDate: string) {
+  const [existing] = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.programId, programId), eq(workouts.date, isoDate)))
+    .limit(1);
+  if (existing) return existing;
+  const [created] = await db.insert(workouts).values({ programId, date: isoDate }).returning();
+  return created;
 }
 
-export async function addProgramExerciseAction(programDayId: number, programId: number, formData: FormData) {
+export async function addWorkoutExerciseAction(programId: number, isoDate: string, formData: FormData) {
   await requireSession("COACH");
-  await db.insert(programExercises).values({
-    programDayId,
-    order: num(formData.get("order")) ?? 1,
+  const workout = await findOrCreateWorkout(programId, isoDate);
+  const existingCount = await db
+    .select({ id: workoutExercises.id })
+    .from(workoutExercises)
+    .where(eq(workoutExercises.workoutId, workout.id));
+  await db.insert(workoutExercises).values({
+    workoutId: workout.id,
+    order: num(formData.get("order")) ?? existingCount.length + 1,
     exerciseId: num(formData.get("exerciseId"))!,
     sets: num(formData.get("sets")) ?? 1,
     reps: str(formData.get("reps")) || "-",
@@ -169,13 +176,72 @@ export async function addProgramExerciseAction(programDayId: number, programId: 
     restSec: num(formData.get("restSec")),
     notes: str(formData.get("notes")),
   });
+  revalidatePath(`/coach/programs/${programId}/day`);
   revalidatePath(`/coach/programs/${programId}`);
 }
 
-export async function deleteProgramExerciseAction(id: number, programId: number) {
+export async function deleteWorkoutExerciseAction(id: number, programId: number) {
   await requireSession("COACH");
-  await db.delete(programExercises).where(eq(programExercises.id, id));
+  await db.delete(workoutExercises).where(eq(workoutExercises.id, id));
+  revalidatePath(`/coach/programs/${programId}/day`);
   revalidatePath(`/coach/programs/${programId}`);
+}
+
+export async function updateWorkoutTitleAction(programId: number, isoDate: string, formData: FormData) {
+  await requireSession("COACH");
+  const title = str(formData.get("title"));
+  const workout = await findOrCreateWorkout(programId, isoDate);
+  await db.update(workouts).set({ title }).where(eq(workouts.id, workout.id));
+  revalidatePath(`/coach/programs/${programId}/day`);
+  revalidatePath(`/coach/programs/${programId}`);
+}
+
+export async function deleteWorkoutAction(workoutId: number, programId: number) {
+  await requireSession("COACH");
+  await db.delete(workouts).where(eq(workouts.id, workoutId));
+  revalidatePath(`/coach/programs/${programId}`);
+}
+
+export async function duplicateProgramAction(programId: number, formData: FormData) {
+  await requireSession("COACH");
+  const newStartDate = str(formData.get("newStartDate"));
+  const [program] = await db.select().from(programs).where(eq(programs.id, programId)).limit(1);
+  if (!program) throw new Error("Program not found.");
+  const sourceWorkouts = await db.select().from(workouts).where(eq(workouts.programId, programId)).orderBy(asc(workouts.date));
+
+  const [copy] = await db
+    .insert(programs)
+    .values({ name: `${program.name} (copy)`, description: program.description, level: program.level })
+    .returning();
+
+  if (sourceWorkouts.length > 0 && newStartDate) {
+    const earliest = new Date(sourceWorkouts[0].date as string).getTime();
+    const shiftMs = new Date(newStartDate).getTime() - earliest;
+    for (const w of sourceWorkouts) {
+      const shiftedDate = new Date(new Date(w.date as string).getTime() + shiftMs).toISOString().slice(0, 10);
+      const [newWorkout] = await db
+        .insert(workouts)
+        .values({ programId: copy.id, date: shiftedDate, title: w.title })
+        .returning();
+      const items = await db.select().from(workoutExercises).where(eq(workoutExercises.workoutId, w.id)).orderBy(asc(workoutExercises.order));
+      for (const item of items) {
+        await db.insert(workoutExercises).values({
+          workoutId: newWorkout.id,
+          order: item.order,
+          exerciseId: item.exerciseId,
+          sets: item.sets,
+          reps: item.reps,
+          load: item.load,
+          targetRpe: item.targetRpe,
+          restSec: item.restSec,
+          notes: item.notes,
+        });
+      }
+    }
+  }
+
+  revalidatePath("/coach/programs");
+  redirect(`/coach/programs/${copy.id}`);
 }
 
 // ---------------- Coach: Program Assignments ----------------
@@ -184,18 +250,44 @@ export async function assignProgramAction(formData: FormData) {
   const session = await requireSession("COACH");
   const clientId = num(formData.get("clientId"))!;
   const programId = num(formData.get("programId"))!;
-  const startDate = str(formData.get("startDate"));
   const { client } = await requireClientAccess(clientId);
   if (client.coachId !== session.userId) throw new Error("Not authorized.");
+  const today = new Date().toISOString().slice(0, 10);
 
   // auto-complete any currently active assignment for this client
   await db
     .update(assignments)
-    .set({ status: "COMPLETED", endDate: startDate })
+    .set({ status: "COMPLETED", endDate: today })
     .where(and(eq(assignments.clientId, clientId), eq(assignments.status, "ACTIVE")));
 
-  await db.insert(assignments).values({ clientId, programId, startDate, status: "ACTIVE" });
+  await db.insert(assignments).values({ clientId, programId, startDate: today, status: "ACTIVE" });
   revalidatePath(`/coach/clients/${clientId}`);
+}
+
+export async function assignProgramToGroupAction(formData: FormData) {
+  const session = await requireSession("COACH");
+  const programId = num(formData.get("programId"))!;
+  const groupId = num(formData.get("groupId"))!;
+  const [group] = await db.select().from(clientGroups).where(eq(clientGroups.id, groupId)).limit(1);
+  if (!group || group.coachId !== session.userId) throw new Error("Not authorized.");
+  const today = new Date().toISOString().slice(0, 10);
+
+  const members = await db
+    .select({ clientId: clientGroupMembers.clientId })
+    .from(clientGroupMembers)
+    .where(eq(clientGroupMembers.groupId, groupId));
+
+  for (const m of members) {
+    const [client] = await db.select().from(clients).where(eq(clients.id, m.clientId)).limit(1);
+    if (!client || client.coachId !== session.userId) continue;
+    await db
+      .update(assignments)
+      .set({ status: "COMPLETED", endDate: today })
+      .where(and(eq(assignments.clientId, m.clientId), eq(assignments.status, "ACTIVE")));
+    await db.insert(assignments).values({ clientId: m.clientId, programId, groupId, startDate: today, status: "ACTIVE" });
+  }
+  revalidatePath(`/coach/groups/${groupId}`);
+  revalidatePath("/coach/clients");
 }
 
 export async function updateAssignmentStatusAction(id: number, clientId: number, status: "ACTIVE" | "COMPLETED" | "PAUSED") {
@@ -203,6 +295,49 @@ export async function updateAssignmentStatusAction(id: number, clientId: number,
   await db.update(assignments).set({ status }).where(eq(assignments.id, id));
   revalidatePath(`/coach/clients/${clientId}`);
   revalidatePath("/athlete");
+}
+
+// ---------------- Coach: Client Groups ----------------
+
+export async function createGroupAction(formData: FormData) {
+  const session = await requireSession("COACH");
+  const name = str(formData.get("name"));
+  if (!name) return;
+  const [group] = await db.insert(clientGroups).values({ coachId: session.userId, name }).returning();
+  revalidatePath("/coach/groups");
+  redirect(`/coach/groups/${group.id}`);
+}
+
+export async function deleteGroupAction(groupId: number) {
+  const session = await requireSession("COACH");
+  const [group] = await db.select().from(clientGroups).where(eq(clientGroups.id, groupId)).limit(1);
+  if (!group || group.coachId !== session.userId) throw new Error("Not authorized.");
+  await db.delete(clientGroups).where(eq(clientGroups.id, groupId));
+  revalidatePath("/coach/groups");
+  redirect("/coach/groups");
+}
+
+export async function addClientToGroupAction(groupId: number, formData: FormData) {
+  const session = await requireSession("COACH");
+  const clientId = num(formData.get("clientId"))!;
+  const [group] = await db.select().from(clientGroups).where(eq(clientGroups.id, groupId)).limit(1);
+  if (!group || group.coachId !== session.userId) throw new Error("Not authorized.");
+  await requireClientAccess(clientId);
+  await db
+    .insert(clientGroupMembers)
+    .values({ groupId, clientId })
+    .onConflictDoNothing({ target: [clientGroupMembers.groupId, clientGroupMembers.clientId] });
+  revalidatePath(`/coach/groups/${groupId}`);
+}
+
+export async function removeClientFromGroupAction(groupId: number, clientId: number) {
+  const session = await requireSession("COACH");
+  const [group] = await db.select().from(clientGroups).where(eq(clientGroups.id, groupId)).limit(1);
+  if (!group || group.coachId !== session.userId) throw new Error("Not authorized.");
+  await db
+    .delete(clientGroupMembers)
+    .where(and(eq(clientGroupMembers.groupId, groupId), eq(clientGroupMembers.clientId, clientId)));
+  revalidatePath(`/coach/groups/${groupId}`);
 }
 
 // ---------------- Shared: Training / Nutrition / Habits / Body Metrics ----------------

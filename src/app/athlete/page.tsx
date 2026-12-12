@@ -1,41 +1,42 @@
-import Link from "next/link";
 import { getCurrentClient } from "@/lib/currentClient";
-import { getActiveAssignment, getProgramWithDays, getPersonalRecords, getHabitLogs, DEFAULT_HABITS } from "@/lib/queries";
+import { getTodayWorkoutsForClient, getPersonalRecords, getHabitLogs, DEFAULT_HABITS } from "@/lib/queries";
 import { setHabitLogAction } from "@/app/actions";
+import { todayIso } from "@/lib/calendar";
 import { Card, CardHeader, EmptyState } from "@/components/ui";
-import { MAIN_LIFTS } from "@/lib/calc";
+import { MAIN_LIFTS, formatDate } from "@/lib/calc";
+import Link from "next/link";
 
 export default async function AthleteDashboard() {
   const { session, client } = await getCurrentClient();
-  const activeAssignment = await getActiveAssignment(client.id);
-  const program = activeAssignment ? await getProgramWithDays(activeAssignment.programId) : null;
+  const today = todayIso();
+  const todaysWorkouts = await getTodayWorkoutsForClient(client.id, today);
   const prs = await getPersonalRecords(client.id);
   const habitLog = await getHabitLogs(client.id);
-  const today = new Date().toISOString().slice(0, 10);
   const todayHabits = new Map(habitLog.filter((h) => String(h.date) === today).map((h) => [h.habitName, h.completed]));
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-semibold text-slate-900">Hi {session.name.split(" ")[0]} 👋</h1>
-        <p className="text-sm text-slate-500 mt-1">Here&apos;s your plan for today.</p>
+        <p className="text-sm text-slate-500 mt-1">Here&apos;s your plan for {formatDate(today)}.</p>
       </div>
 
       <Card>
-        <CardHeader title="Your Program" subtitle={program?.program.name ?? "No active program"} />
-        {!program || program.days.length === 0 ? (
-          <EmptyState message="Your coach hasn't assigned a program yet." />
+        <CardHeader title="Today's Workout" />
+        {todaysWorkouts.length === 0 ? (
+          <EmptyState message="Nothing scheduled for today — check with your coach if you think that's wrong." />
         ) : (
           <div className="divide-y divide-slate-100">
-            {program.days.map((day) => (
-              <div key={day.id} className="flex items-center justify-between px-5 py-3">
+            {todaysWorkouts.map((w) => (
+              <div key={w.id} className="flex items-center justify-between px-5 py-3">
                 <div>
                   <p className="text-sm font-medium text-slate-900">
-                    Week {day.week}, Day {day.day} — {day.dayLabel}
+                    {w.programName}
+                    {w.title ? ` — ${w.title}` : ""}
                   </p>
-                  <p className="text-xs text-slate-500">{day.exercises.map((e) => e.exerciseName).join(", ")}</p>
+                  <p className="text-xs text-slate-500">{w.exercises.map((e) => e.exerciseName).join(", ")}</p>
                 </div>
-                <Link href={`/athlete/training?day=${day.id}`} className="text-sm font-medium text-sky-600 hover:text-sky-700 whitespace-nowrap">
+                <Link href={`/athlete/training?date=${today}`} className="text-sm font-medium text-sky-600 hover:text-sky-700 whitespace-nowrap">
                   Log this →
                 </Link>
               </div>

@@ -4,9 +4,11 @@ import {
   clients,
   exercises,
   programs,
-  programDays,
-  programExercises,
+  workouts,
+  workoutExercises,
   assignments,
+  clientGroups,
+  clientGroupMembers,
   trainingLogs,
   nutritionLogs,
   habitLogs,
@@ -150,22 +152,22 @@ async function main() {
   }
   const exByName = new Map(exerciseRows.map((e) => [e.name, e]));
 
-  // ---------------- Programs / Workout Builder ----------------
-  async function createProgram(name: string, description: string, level: string, daySpecs: {
-    week: number; day: number; label: string;
+  // ---------------- Programs / Workout Builder (real calendar dates) ----------------
+  async function createProgram(name: string, description: string, level: string, workoutSpecs: {
+    date: string; label: string;
     items: { exercise: string; sets: number; reps: string; load: string; rpe: string; rest: number | null; notes?: string }[];
   }[]) {
     const [program] = await db.insert(programs).values({ name, description, level }).returning();
-    for (const spec of daySpecs) {
-      const [pd] = await db
-        .insert(programDays)
-        .values({ programId: program.id, week: spec.week, day: spec.day, dayLabel: spec.label })
+    for (const spec of workoutSpecs) {
+      const [w] = await db
+        .insert(workouts)
+        .values({ programId: program.id, date: spec.date, title: spec.label })
         .returning();
       let order = 1;
       for (const item of spec.items) {
         const ex = exByName.get(item.exercise)!;
-        await db.insert(programExercises).values({
-          programDayId: pd.id,
+        await db.insert(workoutExercises).values({
+          workoutId: w.id,
           order: order++,
           exerciseId: ex.id,
           sets: item.sets,
@@ -181,25 +183,25 @@ async function main() {
   }
 
   const p1 = await createProgram("Strength Foundations - Phase 1", "4-week linear strength progression for new clients.", "Intermediate", [
-    { week: 1, day: 1, label: "Lower A", items: [
+    { date: "2026-06-01", label: "Lower A", items: [
       { exercise: "Back Squat", sets: 4, reps: "5", load: "75% 1RM", rpe: "7", rest: 150, notes: "Focus on depth and bar speed" },
       { exercise: "Romanian Deadlift", sets: 3, reps: "8", load: "-", rpe: "7", rest: 90 },
       { exercise: "Walking Lunge", sets: 3, reps: "10/leg", load: "-", rpe: "6", rest: 60 },
       { exercise: "Plank", sets: 3, reps: "-", load: "45 sec", rpe: "-", rest: 45 },
     ]},
-    { week: 1, day: 2, label: "Upper A", items: [
+    { date: "2026-06-03", label: "Upper A", items: [
       { exercise: "Bench Press", sets: 4, reps: "5", load: "75% 1RM", rpe: "7", rest: 150 },
       { exercise: "Barbell Row", sets: 4, reps: "8", load: "-", rpe: "7", rest: 90 },
       { exercise: "Pull-Up", sets: 3, reps: "AMRAP", load: "-", rpe: "8", rest: 90 },
       { exercise: "Tricep Pushdown", sets: 3, reps: "12", load: "-", rpe: "7", rest: 60 },
     ]},
-    { week: 2, day: 1, label: "Lower A", items: [
+    { date: "2026-06-08", label: "Lower A", items: [
       { exercise: "Back Squat", sets: 4, reps: "5", load: "77.5% 1RM", rpe: "8", rest: 150, notes: "Progression week" },
       { exercise: "Romanian Deadlift", sets: 3, reps: "8", load: "-", rpe: "7", rest: 90 },
       { exercise: "Walking Lunge", sets: 3, reps: "10/leg", load: "-", rpe: "7", rest: 60 },
       { exercise: "Plank", sets: 3, reps: "-", load: "60 sec", rpe: "-", rest: 45 },
     ]},
-    { week: 2, day: 2, label: "Upper A", items: [
+    { date: "2026-06-10", label: "Upper A", items: [
       { exercise: "Bench Press", sets: 4, reps: "5", load: "77.5% 1RM", rpe: "8", rest: 150 },
       { exercise: "Barbell Row", sets: 4, reps: "8", load: "-", rpe: "8", rest: 90 },
       { exercise: "Pull-Up", sets: 3, reps: "AMRAP", load: "-", rpe: "8", rest: 90 },
@@ -208,12 +210,12 @@ async function main() {
   ]);
 
   const p2 = await createProgram("Hypertrophy Block A", "6-week muscle-building block, push/pull split.", "Intermediate", [
-    { week: 1, day: 1, label: "Push", items: [
+    { date: "2026-06-01", label: "Push", items: [
       { exercise: "Bench Press", sets: 4, reps: "10", load: "65% 1RM", rpe: "7", rest: 90 },
       { exercise: "Overhead Press", sets: 3, reps: "12", load: "-", rpe: "7", rest: 75, notes: "Keep light - shoulder history" },
       { exercise: "Tricep Pushdown", sets: 3, reps: "15", load: "-", rpe: "8", rest: 60 },
     ]},
-    { week: 1, day: 2, label: "Pull", items: [
+    { date: "2026-06-03", label: "Pull", items: [
       { exercise: "Barbell Row", sets: 4, reps: "10", load: "-", rpe: "7", rest: 90 },
       { exercise: "Pull-Up", sets: 3, reps: "AMRAP", load: "-", rpe: "8", rest: 90 },
       { exercise: "Bicep Curl", sets: 3, reps: "15", load: "-", rpe: "8", rest: 60 },
@@ -221,7 +223,7 @@ async function main() {
   ]);
 
   const p3 = await createProgram("Powerlifting Peak Prep", "Meet-prep peaking block emphasizing the big three.", "Advanced", [
-    { week: 1, day: 1, label: "Squat Focus", items: [
+    { date: "2026-06-15", label: "Squat Focus", items: [
       { exercise: "Back Squat", sets: 5, reps: "3", load: "85% 1RM", rpe: "8", rest: 210, notes: "Peaking block - meet in November" },
       { exercise: "Front Squat", sets: 3, reps: "5", load: "-", rpe: "7", rest: 150 },
     ]},
@@ -234,6 +236,16 @@ async function main() {
     { clientId: mike.id, programId: p2.id, startDate: "2026-06-01", status: "ACTIVE" },
     { clientId: alex.id, programId: p3.id, startDate: "2026-06-15", status: "ACTIVE" },
     { clientId: priya.id, programId: p1.id, startDate: "2026-07-01", status: "ACTIVE" },
+  ]);
+
+  // ---------------- Client Groups ----------------
+  const [demoGroup] = await db
+    .insert(clientGroups)
+    .values({ coachId: coach.id, name: "Strength Cohort" })
+    .returning();
+  await db.insert(clientGroupMembers).values([
+    { groupId: demoGroup.id, clientId: sarah.id },
+    { groupId: demoGroup.id, clientId: mike.id },
   ]);
 
   // ---------------- Training Log ----------------

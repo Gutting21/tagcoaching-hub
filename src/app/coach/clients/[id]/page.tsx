@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/lib/session";
 import {
@@ -13,6 +14,7 @@ import {
   habitWeeklyPct,
   DEFAULT_HABITS,
   getBodyMetrics,
+  getGroupsForClient,
 } from "@/lib/queries";
 import { estimate1RM, formatDate, MAIN_LIFTS } from "@/lib/calc";
 import {
@@ -37,7 +39,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const client = await getClientDetail(clientId);
   if (!client) notFound();
 
-  const [exercisesList, programsList, assignmentsList, trainingLog, prs, nutritionLog, habitLog, metrics] = await Promise.all([
+  const [exercisesList, programsList, assignmentsList, trainingLog, prs, nutritionLog, habitLog, metrics, groupsForClient] = await Promise.all([
     getExercises(),
     getPrograms(),
     getAssignmentsForClient(clientId),
@@ -46,6 +48,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     getNutritionLogs(clientId),
     getHabitLogs(clientId),
     getBodyMetrics(clientId),
+    getGroupsForClient(clientId),
   ]);
 
   const activeAssignment = assignmentsList.find((a) => a.status === "ACTIVE");
@@ -162,7 +165,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
           {activeAssignment && <p className="text-xs text-slate-400">since {formatDate(activeAssignment.startDate)}</p>}
         </Card>
         <Card>
-          <CardHeader title="Assign a Program" />
+          <CardHeader title="Assign a Program" subtitle="Starts today" />
           <form action={assignProgramAction} className="p-5 space-y-3">
             <input type="hidden" name="clientId" value={clientId} />
             <div>
@@ -173,12 +176,22 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                 ))}
               </select>
             </div>
-            <div>
-              <label className={labelClass}>Start Date</label>
-              <input name="startDate" type="date" required defaultValue={today} className={inputClass} />
-            </div>
             <button type="submit" className={buttonPrimary + " w-full"}>Assign</button>
           </form>
+        </Card>
+        <Card className="p-5 space-y-2">
+          <p className="text-xs font-medium text-slate-500">Groups</p>
+          {groupsForClient.length === 0 ? (
+            <p className="text-sm text-slate-400">Not in any group.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {groupsForClient.map((g) => (
+                <Link key={g.id} href={`/coach/groups/${g.id}`}>
+                  <Badge color="sky">{g.name}</Badge>
+                </Link>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
     </div>
