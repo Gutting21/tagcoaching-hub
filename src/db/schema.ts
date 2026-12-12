@@ -168,6 +168,47 @@ export const bodyMetrics = pgTable("body_metrics", {
   notes: text("notes").default(""),
 });
 
+// ---------- Community: discussion posts ----------
+export const communityPosts = pgTable("community_posts", {
+  id: serial("id").primaryKey(),
+  authorUserId: integer("author_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  pinned: boolean("pinned").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const communityComments = pgTable("community_comments", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull().references(() => communityPosts.id, { onDelete: "cascade" }),
+  authorUserId: integer("author_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ---------- Community: on-demand lessons (embedded video links) ----------
+export const lessons = pgTable("lessons", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description").default(""),
+  videoUrl: text("video_url").notNull(),
+  category: text("category").default(""),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  createdByUserId: integer("created_by_user_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ---------- Community: downloadable documents ----------
+export const communityDocuments = pgTable("community_documents", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description").default(""),
+  fileUrl: text("file_url").notNull(),
+  fileName: text("file_name").notNull(),
+  category: text("category").default(""),
+  createdByUserId: integer("created_by_user_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // ---------- Relations (for query convenience) ----------
 export const usersRelations = relations(users, ({ one }) => ({
   client: one(clients, { fields: [users.id], references: [clients.userId] }),
@@ -206,4 +247,14 @@ export const assignmentsRelations = relations(assignments, ({ one }) => ({
 export const trainingLogsRelations = relations(trainingLogs, ({ one }) => ({
   client: one(clients, { fields: [trainingLogs.clientId], references: [clients.id] }),
   exercise: one(exercises, { fields: [trainingLogs.exerciseId], references: [exercises.id] }),
+}));
+
+export const communityPostsRelations = relations(communityPosts, ({ one, many }) => ({
+  author: one(users, { fields: [communityPosts.authorUserId], references: [users.id] }),
+  comments: many(communityComments),
+}));
+
+export const communityCommentsRelations = relations(communityComments, ({ one }) => ({
+  post: one(communityPosts, { fields: [communityComments.postId], references: [communityPosts.id] }),
+  author: one(users, { fields: [communityComments.authorUserId], references: [users.id] }),
 }));

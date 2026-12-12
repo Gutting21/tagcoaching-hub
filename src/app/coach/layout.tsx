@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { href: "/coach/clients", label: "Clients" },
   { href: "/coach/exercises", label: "Exercises" },
   { href: "/coach/programs", label: "Workout Builder" },
+  { href: "/coach/community", label: "Community" },
   { href: "/coach/leaderboards", label: "Leaderboards" },
   { href: "/coach/settings", label: "Settings" },
 ];

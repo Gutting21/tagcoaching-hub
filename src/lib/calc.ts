@@ -17,3 +17,39 @@ export function formatDate(d: string | Date | null): string {
 export function fullName(first: string, last: string): string {
   return `${first} ${last}`.trim();
 }
+
+/**
+ * Convert a YouTube, Vimeo, or Loom URL into an embeddable iframe src.
+ * Falls back to null if the URL doesn't match a known pattern (caller
+ * can then render a plain link instead of an iframe).
+ */
+export function getEmbedUrl(url: string): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.replace(/^www\./, "");
+
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      const id = u.searchParams.get("v");
+      if (id) return `https://www.youtube.com/embed/${id}`;
+      const shortsMatch = u.pathname.match(/^\/shorts\/([a-zA-Z0-9_-]+)/);
+      if (shortsMatch) return `https://www.youtube.com/embed/${shortsMatch[1]}`;
+      return null;
+    }
+    if (host === "youtu.be") {
+      const id = u.pathname.slice(1);
+      return id ? `https://www.youtube.com/embed/${id}` : null;
+    }
+    if (host === "vimeo.com") {
+      const id = u.pathname.split("/").filter(Boolean)[0];
+      return id && /^\d+$/.test(id) ? `https://player.vimeo.com/video/${id}` : null;
+    }
+    if (host === "loom.com") {
+      const match = u.pathname.match(/\/share\/([a-zA-Z0-9]+)/);
+      return match ? `https://www.loom.com/embed/${match[1]}` : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

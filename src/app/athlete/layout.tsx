@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { href: "/athlete/habits", label: "Habits" },
   { href: "/athlete/metrics", label: "Check-in" },
   { href: "/athlete/history", label: "My PRs" },
+  { href: "/athlete/community", label: "Community" },
   { href: "/athlete/leaderboards", label: "Leaderboards" },
   { href: "/athlete/settings", label: "Settings" },
 ];

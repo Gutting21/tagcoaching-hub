@@ -11,6 +11,10 @@ import {
   nutritionLogs,
   habitLogs,
   bodyMetrics,
+  communityPosts,
+  communityComments,
+  lessons,
+  communityDocuments,
 } from "@/db/schema";
 import { eq, and, desc, asc, ilike, or, inArray } from "drizzle-orm";
 import { estimate1RM, MAIN_LIFTS } from "./calc";
@@ -336,4 +340,72 @@ export async function leaderboardBodyComp(coachId: number) {
     board.push({ clientId: c.clientId, name: c.name, change });
   }
   return board.sort((a, b) => (a.change ?? Infinity) - (b.change ?? Infinity));
+}
+
+// ---------------- Community ----------------
+
+export async function getCommunityPosts() {
+  const rows = await db
+    .select({
+      id: communityPosts.id,
+      body: communityPosts.body,
+      pinned: communityPosts.pinned,
+      createdAt: communityPosts.createdAt,
+      authorUserId: communityPosts.authorUserId,
+      authorName: users.name,
+      authorRole: users.role,
+    })
+    .from(communityPosts)
+    .innerJoin(users, eq(communityPosts.authorUserId, users.id))
+    .orderBy(desc(communityPosts.pinned), desc(communityPosts.createdAt));
+
+  const counts = await db
+    .select({ postId: communityComments.postId, count: communityComments.id })
+    .from(communityComments);
+  const countMap = new Map<number, number>();
+  for (const c of counts) countMap.set(c.postId, (countMap.get(c.postId) ?? 0) + 1);
+
+  return rows.map((r) => ({ ...r, commentCount: countMap.get(r.id) ?? 0 }));
+}
+
+export async function getPostWithComments(postId: number) {
+  const [post] = await db
+    .select({
+      id: communityPosts.id,
+      body: communityPosts.body,
+      pinned: communityPosts.pinned,
+      createdAt: communityPosts.createdAt,
+      authorUserId: communityPosts.authorUserId,
+      authorName: users.name,
+      authorRole: users.role,
+    })
+    .from(communityPosts)
+    .innerJoin(users, eq(communityPosts.authorUserId, users.id))
+    .where(eq(communityPosts.id, postId))
+    .limit(1);
+  if (!post) return null;
+
+  const comments = await db
+    .select({
+      id: communityComments.id,
+      body: communityComments.body,
+      createdAt: communityComments.createdAt,
+      authorUserId: communityComments.authorUserId,
+      authorName: users.name,
+      authorRole: users.role,
+    })
+    .from(communityComments)
+    .innerJoin(users, eq(communityComments.authorUserId, users.id))
+    .where(eq(communityComments.postId, postId))
+    .orderBy(asc(communityComments.createdAt));
+
+  return { post, comments };
+}
+
+export async function getLessons() {
+  return db.select().from(lessons).orderBy(asc(lessons.sortOrder), desc(lessons.createdAt));
+}
+
+export async function getCommunityDocuments() {
+  return db.select().from(communityDocuments).orderBy(desc(communityDocuments.createdAt));
 }

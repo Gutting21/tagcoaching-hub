@@ -13,8 +13,12 @@ import {
   nutritionLogs,
   habitLogs,
   bodyMetrics,
+  communityPosts,
+  communityComments,
+  lessons,
+  communityDocuments,
 } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/session";
@@ -279,6 +283,130 @@ export async function addBodyMetricAction(clientId: number, formData: FormData) 
   revalidatePath(`/coach/clients/${clientId}`);
   revalidatePath("/athlete/metrics");
   revalidatePath("/athlete");
+}
+
+// ---------------- Community: Posts & Comments ----------------
+
+export async function createPostAction(formData: FormData) {
+  const session = await requireSession();
+  const body = str(formData.get("body"));
+  if (!body) throw new Error("Post can't be empty.");
+  await db.insert(communityPosts).values({ authorUserId: session.userId, body });
+  revalidatePath("/coach/community");
+  revalidatePath("/athlete/community");
+}
+
+export async function deletePostAction(postId: number) {
+  const session = await requireSession();
+  const [post] = await db.select().from(communityPosts).where(eq(communityPosts.id, postId)).limit(1);
+  if (!post) throw new Error("Post not found.");
+  if (session.role !== "COACH" && post.authorUserId !== session.userId) {
+    throw new Error("Not authorized to delete this post.");
+  }
+  await db.delete(communityPosts).where(eq(communityPosts.id, postId));
+  revalidatePath("/coach/community");
+  revalidatePath("/athlete/community");
+}
+
+export async function togglePinPostAction(postId: number, pinned: boolean) {
+  await requireSession("COACH");
+  await db.update(communityPosts).set({ pinned }).where(eq(communityPosts.id, postId));
+  revalidatePath("/coach/community");
+  revalidatePath("/athlete/community");
+}
+
+export async function createCommentAction(postId: number, formData: FormData) {
+  const session = await requireSession();
+  const body = str(formData.get("body"));
+  if (!body) throw new Error("Comment can't be empty.");
+  await db.insert(communityComments).values({ postId, authorUserId: session.userId, body });
+  revalidatePath(`/coach/community/${postId}`);
+  revalidatePath(`/athlete/community/${postId}`);
+}
+
+export async function deleteCommentAction(commentId: number, postId: number) {
+  const session = await requireSession();
+  const [comment] = await db.select().from(communityComments).where(eq(communityComments.id, commentId)).limit(1);
+  if (!comment) throw new Error("Comment not found.");
+  if (session.role !== "COACH" && comment.authorUserId !== session.userId) {
+    throw new Error("Not authorized to delete this comment.");
+  }
+  await db.delete(communityComments).where(eq(communityComments.id, commentId));
+  revalidatePath(`/coach/community/${postId}`);
+  revalidatePath(`/athlete/community/${postId}`);
+}
+
+// ---------------- Community: Lessons ----------------
+
+export async function createLessonAction(formData: FormData) {
+  const session = await requireSession("COACH");
+  const title = str(formData.get("title"));
+  const videoUrl = str(formData.get("videoUrl"));
+  if (!title || !videoUrl) throw new Error("Title and video URL are required.");
+  await db.insert(lessons).values({
+    title,
+    description: str(formData.get("description")),
+    videoUrl,
+    category: str(formData.get("category")),
+    createdByUserId: session.userId,
+  });
+  revalidatePath("/coach/community/lessons");
+  revalidatePath("/athlete/community/lessons");
+}
+
+export async function deleteLessonAction(lessonId: number) {
+  await requireSession("COACH");
+  await db.delete(lessons).where(eq(lessons.id, lessonId));
+  revalidatePath("/coach/community/lessons");
+  revalidatePath("/athlete/community/lessons");
+}
+
+// ---------------- Community: Documents ----------------
+
+export async function uploadDocumentAction(formData: FormData) {
+  const session = await requireSession("COACH");
+  const title = str(formData.get("title"));
+  const file = formData.get("file");
+
+  if (!title) throw new Error("Title is required.");
+  if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file to upload.");
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    throw new Error(
+      "File storage isn't set up yet. Enable Vercel Blob storage for this project, then try again."
+    );
+  }
+
+  const { put } = await import("@vercel/blob");
+  const blob = await put(file.name, file, { access: "public", addRandomSuffix: true });
+
+  await db.insert(communityDocuments).values({
+    title,
+    description: str(formData.get("description")),
+    category: str(formData.get("category")),
+    fileUrl: blob.url,
+    fileName: file.name,
+    createdByUserId: session.userId,
+  });
+
+  revalidatePath("/coach/community/resources");
+  revalidatePath("/athlete/community/resources");
+}
+
+export async function deleteDocumentAction(documentId: number) {
+  await requireSession("COACH");
+  const [doc] = await db.select().from(communityDocuments).where(eq(communityDocuments.id, documentId)).limit(1);
+  if (doc && process.env.BLOB_READ_WRITE_TOKEN) {
+    try {
+      const { del } = await import("@vercel/blob");
+      await del(doc.fileUrl);
+    } catch {
+      // If the blob is already gone, don't block deleting the DB record.
+    }
+  }
+  await db.delete(communityDocuments).where(eq(communityDocuments.id, documentId));
+  revalidatePath("/coach/community/resources");
+  revalidatePath("/athlete/community/resources");
 }
 
 // ---------------- Auth ----------------
