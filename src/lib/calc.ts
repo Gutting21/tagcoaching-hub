@@ -21,6 +21,44 @@ export function formatTrackedResult(log: { durationSec: number | null; distance:
   return "—";
 }
 
+type TrackedLog = {
+  weight: number | null;
+  reps: number | null;
+  durationSec: number | null;
+  distance: number | null;
+  distanceUnit: string | null;
+};
+
+// The best logged performance for a single exercise's history, whatever its
+// measurement type: highest est. 1RM for weight/reps, longest duration for
+// a Time exercise (a hold/plank), farthest for a Distance exercise, most
+// reps for a reps-only one. Used by the athlete's exercise-history lookup,
+// which (unlike the fixed-4-lift PR cards) works for any exercise.
+export function bestForExercise(logs: TrackedLog[]): string {
+  const withWeight = logs.filter((l) => l.weight != null && l.reps != null);
+  if (withWeight.length > 0) {
+    const best = withWeight.reduce((a, b) => ((estimate1RM(b.weight, b.reps) ?? 0) > (estimate1RM(a.weight, a.reps) ?? 0) ? b : a));
+    const est = estimate1RM(best.weight, best.reps);
+    return est != null ? `${best.weight} x ${best.reps} (est. 1RM ${est})` : "—";
+  }
+  const withDuration = logs.filter((l) => l.durationSec != null);
+  if (withDuration.length > 0) {
+    const best = withDuration.reduce((a, b) => ((b.durationSec ?? 0) > (a.durationSec ?? 0) ? b : a));
+    return formatTrackedResult(best);
+  }
+  const withDistance = logs.filter((l) => l.distance != null);
+  if (withDistance.length > 0) {
+    const best = withDistance.reduce((a, b) => ((b.distance ?? 0) > (a.distance ?? 0) ? b : a));
+    return formatTrackedResult(best);
+  }
+  const withReps = logs.filter((l) => l.reps != null);
+  if (withReps.length > 0) {
+    const best = withReps.reduce((a, b) => ((b.reps ?? 0) > (a.reps ?? 0) ? b : a));
+    return `${best.reps} reps`;
+  }
+  return "—";
+}
+
 export const MAIN_LIFTS = ["Back Squat", "Bench Press", "Deadlift", "Overhead Press"] as const;
 
 export function formatDate(d: string | Date | null): string {
