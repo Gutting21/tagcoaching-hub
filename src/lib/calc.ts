@@ -6,6 +6,21 @@ export function estimate1RM(weight: number | null, reps: number | null): number 
   return Math.round(weight * (1 + reps / 30) * 10) / 10;
 }
 
+// Formats whichever of duration/distance applies to a logged set, for
+// Time- and Distance-measured exercises (a plank, a sprint) that don't fit
+// the weight/reps columns. Returns "—" for a weight/reps/reps-only set.
+export function formatTrackedResult(log: { durationSec: number | null; distance: number | null; distanceUnit: string | null }): string {
+  if (log.durationSec != null) {
+    const m = Math.floor(log.durationSec / 60);
+    const s = log.durationSec % 60;
+    return m > 0 ? `${m}:${String(s).padStart(2, "0")}` : `${log.durationSec}s`;
+  }
+  if (log.distance != null) {
+    return `${log.distance}${log.distanceUnit ? ` ${log.distanceUnit}` : ""}`;
+  }
+  return "—";
+}
+
 export const MAIN_LIFTS = ["Back Squat", "Bench Press", "Deadlift", "Overhead Press"] as const;
 
 export function formatDate(d: string | Date | null): string {

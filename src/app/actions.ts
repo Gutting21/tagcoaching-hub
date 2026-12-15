@@ -123,11 +123,19 @@ export async function createExerciseAction(formData: FormData) {
   revalidatePath("/coach/exercises");
 }
 
-export async function updateExerciseVideoAction(exerciseId: number, formData: FormData) {
+export async function updateExerciseAction(exerciseId: number, formData: FormData) {
   await requireSession("COACH");
   await db
     .update(exercises)
-    .set({ videoLink: str(formData.get("videoLink")) })
+    .set({
+      name: str(formData.get("name")),
+      category: str(formData.get("category")),
+      muscleGroup: str(formData.get("muscleGroup")),
+      equipment: str(formData.get("equipment")),
+      measurementType: (str(formData.get("measurementType")) || "WEIGHT_REPS") as any,
+      videoLink: str(formData.get("videoLink")),
+      cues: str(formData.get("cues")),
+    })
     .where(eq(exercises.id, exerciseId));
   revalidatePath("/coach/exercises");
 }
@@ -539,6 +547,9 @@ export async function addTrainingLogAction(clientId: number, formData: FormData)
     setNumber: num(formData.get("setNumber")) ?? 1,
     weight: num(formData.get("weight")),
     reps: num(formData.get("reps")),
+    durationSec: num(formData.get("durationSec")),
+    distance: num(formData.get("distance")),
+    distanceUnit: str(formData.get("distanceUnit")),
     rpe: num(formData.get("rpe")),
     notes: str(formData.get("notes")),
   });

@@ -157,6 +157,12 @@ export const trainingLogs = pgTable("training_logs", {
   setNumber: integer("set_number").notNull(),
   weight: real("weight"),
   reps: integer("reps"),
+  // Set for a TIME-measured exercise (e.g. a plank or a sprint hold).
+  durationSec: integer("duration_sec"),
+  // Set for a DISTANCE-measured exercise (e.g. a sprint or a row), paired
+  // with a free-text unit ("m", "yd", "mi", "km") since coaches use mixed units.
+  distance: real("distance"),
+  distanceUnit: text("distance_unit").default(""),
   rpe: real("rpe"),
   notes: text("notes").default(""),
   createdAt: timestamp("created_at").defaultNow().notNull(),

@@ -2,8 +2,9 @@ import { getCurrentClient } from "@/lib/currentClient";
 import { getTodayWorkoutsForClient, getExercises, getTrainingLogs } from "@/lib/queries";
 import { addTrainingLogAction, deleteTrainingLogAction } from "@/app/actions";
 import { todayIso } from "@/lib/calendar";
-import { estimate1RM, formatDate } from "@/lib/calc";
+import { estimate1RM, formatTrackedResult, formatDate } from "@/lib/calc";
 import { Card, CardHeader, EmptyState, inputClass, labelClass, buttonPrimary, buttonSecondary } from "@/components/ui";
+import { LogSetForm } from "@/components/LogSetForm";
 
 export default async function AthleteTrainingPage({
   searchParams,
@@ -72,14 +73,47 @@ export default async function AthleteTrainingPage({
                             <label className={labelClass}>Set #</label>
                             <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
                           </div>
-                          <div>
-                            <label className={labelClass}>Weight</label>
-                            <input name="weight" type="number" step="0.5" className={inputClass} />
-                          </div>
-                          <div>
-                            <label className={labelClass}>Reps</label>
-                            <input name="reps" type="number" className={inputClass} />
-                          </div>
+                          {ex.measurementType === "WEIGHT_REPS" && (
+                            <>
+                              <div>
+                                <label className={labelClass}>Weight</label>
+                                <input name="weight" type="number" step="0.5" className={inputClass} />
+                              </div>
+                              <div>
+                                <label className={labelClass}>Reps</label>
+                                <input name="reps" type="number" className={inputClass} />
+                              </div>
+                            </>
+                          )}
+                          {ex.measurementType === "REPS_ONLY" && (
+                            <div>
+                              <label className={labelClass}>Reps</label>
+                              <input name="reps" type="number" className={inputClass} />
+                            </div>
+                          )}
+                          {ex.measurementType === "TIME" && (
+                            <div>
+                              <label className={labelClass}>Duration (sec)</label>
+                              <input name="durationSec" type="number" min={0} className={inputClass} />
+                            </div>
+                          )}
+                          {ex.measurementType === "DISTANCE" && (
+                            <>
+                              <div>
+                                <label className={labelClass}>Distance</label>
+                                <input name="distance" type="number" step="0.01" className={inputClass} />
+                              </div>
+                              <div>
+                                <label className={labelClass}>Unit</label>
+                                <select name="distanceUnit" defaultValue="m" className={inputClass}>
+                                  <option value="m">meters</option>
+                                  <option value="yd">yards</option>
+                                  <option value="mi">miles</option>
+                                  <option value="km">km</option>
+                                </select>
+                              </div>
+                            </>
+                          )}
                           <div>
                             <label className={labelClass}>RPE</label>
                             <input name="rpe" type="number" step="0.5" className={inputClass} />
@@ -102,37 +136,9 @@ export default async function AthleteTrainingPage({
 
       <Card>
         <CardHeader title="Log Any Set" subtitle="Use this for extra work outside your plan" />
-        <form action={addTrainingLogAction.bind(null, client.id)} className="p-5 grid sm:grid-cols-6 gap-3 items-end">
-          <div className="sm:col-span-2">
-            <label className={labelClass}>Exercise</label>
-            <select name="exerciseId" required className={inputClass}>
-              {exercisesList.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelClass}>Date</label>
-            <input name="date" type="date" required defaultValue={today} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Set #</label>
-            <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Weight</label>
-            <input name="weight" type="number" step="0.5" className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Reps</label>
-            <input name="reps" type="number" className={inputClass} />
-          </div>
-          <button type="submit" className={buttonPrimary}>
-            Add Set
-          </button>
-        </form>
+        <div className="p-5">
+          <LogSetForm clientId={client.id} exercisesList={exercisesList} defaultDate={today} />
+        </div>
       </Card>
 
       <Card>
@@ -149,6 +155,7 @@ export default async function AthleteTrainingPage({
                   <th className="px-3 py-2 font-medium">Set</th>
                   <th className="px-3 py-2 font-medium">Weight</th>
                   <th className="px-3 py-2 font-medium">Reps</th>
+                  <th className="px-3 py-2 font-medium">Time / Distance</th>
                   <th className="px-3 py-2 font-medium">Est. 1RM</th>
                   <th className="px-3 py-2"></th>
                 </tr>
@@ -161,6 +168,7 @@ export default async function AthleteTrainingPage({
                     <td className="px-3 py-2 text-slate-500">{log.setNumber}</td>
                     <td className="px-3 py-2 text-slate-700">{log.weight ?? "—"}</td>
                     <td className="px-3 py-2 text-slate-700">{log.reps ?? "—"}</td>
+                    <td className="px-3 py-2 text-slate-700">{formatTrackedResult(log)}</td>
                     <td className="px-3 py-2 text-slate-700">{estimate1RM(log.weight, log.reps) ?? "—"}</td>
                     <td className="px-3 py-2">
                       <form action={deleteTrainingLogAction.bind(null, log.id, client.id)}>

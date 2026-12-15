@@ -136,6 +136,7 @@ async function getBlocksForWorkouts(workoutIds: number[]) {
           notes: workoutExercises.notes,
           exerciseId: workoutExercises.exerciseId,
           exerciseName: exercises.name,
+          measurementType: exercises.measurementType,
         })
         .from(workoutExercises)
         .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
@@ -279,8 +280,12 @@ export async function getTrainingLogs(clientId: number) {
       setNumber: trainingLogs.setNumber,
       weight: trainingLogs.weight,
       reps: trainingLogs.reps,
+      durationSec: trainingLogs.durationSec,
+      distance: trainingLogs.distance,
+      distanceUnit: trainingLogs.distanceUnit,
       rpe: trainingLogs.rpe,
       notes: trainingLogs.notes,
+      measurementType: exercises.measurementType,
     })
     .from(trainingLogs)
     .innerJoin(exercises, eq(trainingLogs.exerciseId, exercises.id))

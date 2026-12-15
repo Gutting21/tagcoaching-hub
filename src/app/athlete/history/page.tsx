@@ -1,6 +1,6 @@
 import { getCurrentClient } from "@/lib/currentClient";
 import { getPersonalRecords, getTrainingLogs } from "@/lib/queries";
-import { estimate1RM, formatDate, MAIN_LIFTS } from "@/lib/calc";
+import { estimate1RM, formatDate, formatTrackedResult, MAIN_LIFTS } from "@/lib/calc";
 import { Card, CardHeader, EmptyState, Badge } from "@/components/ui";
 
 export default async function AthleteHistoryPage() {
@@ -51,6 +51,7 @@ export default async function AthleteHistoryPage() {
                   <th className="px-3 py-2 font-medium">Set</th>
                   <th className="px-3 py-2 font-medium">Weight</th>
                   <th className="px-3 py-2 font-medium">Reps</th>
+                  <th className="px-3 py-2 font-medium">Time / Distance</th>
                   <th className="px-3 py-2 font-medium">Est. 1RM</th>
                   <th className="px-3 py-2 font-medium">PR</th>
                 </tr>
@@ -69,6 +70,7 @@ export default async function AthleteHistoryPage() {
                       <td className="px-3 py-2 text-slate-500">{log.setNumber}</td>
                       <td className="px-3 py-2 text-slate-700">{log.weight ?? "—"}</td>
                       <td className="px-3 py-2 text-slate-700">{log.reps ?? "—"}</td>
+                      <td className="px-3 py-2 text-slate-700">{formatTrackedResult(log)}</td>
                       <td className="px-3 py-2 text-slate-700">{est ?? "—"}</td>
                       <td className="px-3 py-2">{isPR && <Badge color="amber">PR</Badge>}</td>
                     </tr>

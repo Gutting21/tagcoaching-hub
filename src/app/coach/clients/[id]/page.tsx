@@ -16,14 +16,13 @@ import {
   getBodyMetrics,
   getGroupsForClient,
 } from "@/lib/queries";
-import { estimate1RM, formatDate, MAIN_LIFTS } from "@/lib/calc";
+import { estimate1RM, formatDate, formatTrackedResult, MAIN_LIFTS } from "@/lib/calc";
 import {
   assignProgramAction,
   createPersonalProgramAction,
   updateClientAction,
   resetClientPasswordAction,
   updateAssignmentStatusAction,
-  addTrainingLogAction,
   deleteTrainingLogAction,
   addNutritionLogAction,
   deleteNutritionLogAction,
@@ -32,6 +31,7 @@ import {
 } from "@/app/actions";
 import { Card, CardHeader, Badge, statusColor, EmptyState, inputClass, labelClass, buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Tabs } from "@/components/Tabs";
+import { LogSetForm } from "@/components/LogSetForm";
 
 export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -240,41 +240,9 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
     <div className="space-y-5">
       <Card>
         <CardHeader title="Log a Set" />
-        <form action={addTrainingLogAction.bind(null, clientId)} className="p-5 grid sm:grid-cols-6 gap-3 items-end">
-          <div className="sm:col-span-2">
-            <label className={labelClass}>Exercise</label>
-            <select name="exerciseId" required className={inputClass}>
-              {exercisesList.map((e) => (
-                <option key={e.id} value={e.id}>{e.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelClass}>Date</label>
-            <input name="date" type="date" required defaultValue={today} className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Set #</label>
-            <input name="setNumber" type="number" min={1} defaultValue={1} required className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Weight (lb)</label>
-            <input name="weight" type="number" step="0.5" className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>Reps</label>
-            <input name="reps" type="number" className={inputClass} />
-          </div>
-          <div>
-            <label className={labelClass}>RPE</label>
-            <input name="rpe" type="number" step="0.5" className={inputClass} />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelClass}>Notes</label>
-            <input name="notes" className={inputClass} />
-          </div>
-          <button type="submit" className={buttonPrimary}>Add Set</button>
-        </form>
+        <div className="p-5">
+          <LogSetForm clientId={clientId} exercisesList={exercisesList} defaultDate={today} />
+        </div>
       </Card>
       <Card>
         <CardHeader title="Recent Sets" subtitle={`${trainingLog.length} sets logged all-time`} />
@@ -290,6 +258,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                   <th className="px-3 py-2 font-medium">Set</th>
                   <th className="px-3 py-2 font-medium">Weight</th>
                   <th className="px-3 py-2 font-medium">Reps</th>
+                  <th className="px-3 py-2 font-medium">Time / Distance</th>
                   <th className="px-3 py-2 font-medium">RPE</th>
                   <th className="px-3 py-2 font-medium">Est. 1RM</th>
                   <th className="px-3 py-2"></th>
@@ -303,6 +272,7 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
                     <td className="px-3 py-2 text-slate-500">{log.setNumber}</td>
                     <td className="px-3 py-2 text-slate-700">{log.weight ?? "—"}</td>
                     <td className="px-3 py-2 text-slate-700">{log.reps ?? "—"}</td>
+                    <td className="px-3 py-2 text-slate-700">{formatTrackedResult(log)}</td>
                     <td className="px-3 py-2 text-slate-500">{log.rpe ?? "—"}</td>
                     <td className="px-3 py-2 text-slate-700">{estimate1RM(log.weight, log.reps) ?? "—"}</td>
                     <td className="px-3 py-2">
