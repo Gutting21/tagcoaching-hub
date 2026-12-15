@@ -23,7 +23,7 @@ export default async function CoachLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen bg-slate-50">
       <Nav brand="Coaching Hub" items={navItems} userName={session.name} />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">{children}</main>
+      <main className="max-w-[1800px] mx-auto px-4 sm:px-6 py-6">{children}</main>
     </div>
   );
 }
