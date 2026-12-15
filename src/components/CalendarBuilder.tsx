@@ -14,6 +14,7 @@ import {
   moveWorkoutExerciseAction,
   quickAddExerciseAction,
   quickAddExerciseToBlockAction,
+  updateWorkoutTitleAction,
 } from "@/app/actions";
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -236,7 +237,17 @@ export function CalendarBuilder({
                     </div>
                   </div>
 
-                  {day?.title && <p className="font-medium text-slate-700 truncate">{day.title}</p>}
+                  <form action={updateWorkoutTitleAction.bind(null, programId, iso)} className="flex items-center gap-1">
+                    <input
+                      name="title"
+                      defaultValue={day?.title ?? ""}
+                      placeholder="Day name (optional)"
+                      className="text-[11px] font-semibold text-slate-700 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-sky-400 focus:outline-none w-full min-w-0"
+                    />
+                    <button type="submit" className="text-[9px] text-slate-300 hover:text-slate-600 shrink-0">
+                      ✓
+                    </button>
+                  </form>
 
                   {blocks.map((block, bi) => {
                     const letter = blockLetter(bi);
